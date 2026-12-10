@@ -533,6 +533,17 @@ if ($emptyBan && $spTest) {
             "A2 duplicate refNo is blocked cleanly (count={$refCount}, sum={$sumAfterDup})"
         );
 
+        // 2b. Giao dịch thiếu/rỗng refNo -> bỏ qua không insert
+        $rEmpty = GiaoDichController::reconcileTransaction([
+            'refNo' => '',
+            'creditAmount' => 50000,
+            'description' => "MBBANK {$maHd}",
+        ]);
+        assertCheck(
+            $rEmpty['created'] === false && $rEmpty['giao_dich'] === null,
+            'A2 empty refNo is ignored without inserting'
+        );
+
         // 3. Trả phần còn thiếu bằng giao dịch THỨ 2 -> tổng >= tong_tien -> chuyển tinh_trang=1 & xuống bếp
         $remainingAmount = (int) ceil($tongTien - $partialAmount);
         $refSecond = 'TESTREF_SECOND_' . time();

@@ -11,6 +11,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class GiaoDichController extends Controller
 {
@@ -62,6 +63,10 @@ class GiaoDichController extends Controller
     {
         $refNo = trim((string) ($value['refNo'] ?? ''));
         if ($refNo === '') {
+            Log::warning('GiaoDichController::reconcileTransaction bỏ qua giao dịch vì thiếu refNo', [
+                'creditAmount' => $value['creditAmount'] ?? null,
+                'description'  => $value['description'] ?? null,
+            ]);
             return ['created' => false, 'matched_paid' => false, 'giao_dich' => null];
         }
 
