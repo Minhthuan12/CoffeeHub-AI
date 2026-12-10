@@ -17,12 +17,13 @@ class GiaoDichController extends Controller
 {
     public function getData()
     {
+        $mbAccount = config('vietqr.account_no', env('MB_BANK_ACCOUNT', '06468111'));
         $payload = [
-            'USERNAME' => env('MB_BANK_ACCOUNT', '06468111'),
-            'PASSWORD' => env('MB_BANK_PASSWORD', 'Vominhthuan1107@@@'),
+            'USERNAME'  => env('MB_BANK_USERNAME', $mbAccount),
+            'PASSWORD'  => env('MB_BANK_PASSWORD', 'Vominhthuan1107@@@'),
             'DAY_BEGIN' => Carbon::now()->format('d/m/Y'),
-            'DAY_END' => Carbon::now()->format('d/m/Y'),
-            'NUMBER_MB' => env('MB_BANK_ACCOUNT', '06468111'),
+            'DAY_END'   => Carbon::now()->format('d/m/Y'),
+            'NUMBER_MB' => $mbAccount,
         ];
 
         $response = Http::post('https://api-mb.midstack.io.vn/api/transactions', $payload);

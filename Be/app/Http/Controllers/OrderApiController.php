@@ -288,16 +288,8 @@ class OrderApiController extends Controller
 
             DB::commit();
 
-            // Sinh URL VietQR động theo chuẩn Napas 247
-            $mbAccount = env('MB_BANK_ACCOUNT', '06468111');
-            $mbName = env('MB_ACCOUNT_NAME', 'VO MINH THUAN');
-            $qr_code_url = sprintf(
-                "https://img.vietqr.io/image/MB-%s-compact2.png?amount=%d&addInfo=%s&accountName=%s",
-                $mbAccount,
-                $hoaDon->tong_tien,
-                urlencode($hoaDon->ma_hoa_don),
-                urlencode($mbName)
-            );
+            // Sinh URL VietQR động từ 1 nguồn config/vietqr.php
+            $qr_code_url = self::buildVietQrUrl($hoaDon->tong_tien, $hoaDon->ma_hoa_don);
 
             $msg = $isCash
                 ? 'Yêu cầu gọi món và thu tiền mặt tại bàn đã được ghi nhận! Thu ngân sẽ tới bàn phục vụ bạn ngay.'
@@ -323,6 +315,37 @@ class OrderApiController extends Controller
                 'message' => 'Lỗi tạo đơn: ' . $e->getMessage()
             ], 500);
         }
+    }
+
+    public function getVietQrConfig()
+    {
+        return response()->json([
+            'status' => 1,
+            'data'   => [
+                'bank_id'      => config('vietqr.bank_id', 'MB'),
+                'account_no'   => config('vietqr.account_no', ''),
+                'account_name' => config('vietqr.account_name', ''),
+                'template'     => config('vietqr.template', 'compact2'),
+            ],
+        ]);
+    }
+
+    public static function buildVietQrUrl($amount, string $addInfo, ?string $template = null): string
+    {
+        $bankId      = config('vietqr.bank_id', 'MB');
+        $accountNo   = config('vietqr.account_no', '');
+        $accountName = config('vietqr.account_name', '');
+        $tpl         = $template ?: config('vietqr.template', 'compact2');
+
+        return sprintf(
+            'https://img.vietqr.io/image/%s-%s-%s.png?amount=%d&addInfo=%s&accountName=%s',
+            rawurlencode($bankId),
+            rawurlencode($accountNo),
+            rawurlencode($tpl),
+            (int) round((float) $amount),
+            urlencode($addInfo),
+            urlencode($accountName)
+        );
     }
 
     /**
@@ -366,6 +389,8 @@ class OrderApiController extends Controller
         if ((int)$hoaDon->tinh_trang === 1) {
             $step = $allDone ? 3 : 2;
         }
+
+        $hoaDon->vietqr_url = self::buildVietQrUrl($hoaDon->tong_tien, (string) $hoaDon->ma_hoa_don);
 
         return response()->json([
             'status'     => 1,

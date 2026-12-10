@@ -69,6 +69,7 @@ Route::prefix('khach-hang')->group(function () {
 Route::get('/menu/public', [SanPhamController::class, 'getDataActive']);
 Route::get('/menu/danh-muc', [DanhMucController::class, 'getData']);
 Route::get('/ban/public', [BanController::class, 'getBanTrangThai']);
+Route::get('/vietqr/config', [OrderApiController::class, 'getVietQrConfig']);
 
 // Quy trình Pay-First & Đặt món QR tại bàn
 Route::post('/orders/qr-create', [OrderApiController::class, 'createQrOrder']);

@@ -237,11 +237,14 @@ class HoaDonController extends Controller
             ->where('chi_tiet_hoa_dons.id_hoa_don', $id_hoa_don)
             ->get();
         return response()->json([
-            'hoa_don' => $hoaDon,
-            'thong_tin_thu_ngan' => $thongTinThuNgan,
-            'thong_tin_khach_hang' => $thongTinKhachHang,
-            'thong_tin_ban' => $thongTinBan,
-            'thong_tin_chi_tiet_hoa_don' => $thongTinChiTietHoaDon
+            'hoa_don'                    => $hoaDon,
+            'thong_tin_thu_ngan'         => $thongTinThuNgan,
+            'thong_tin_khach_hang'       => $thongTinKhachHang,
+            'thong_tin_ban'              => $thongTinBan,
+            'thong_tin_chi_tiet_hoa_don' => $thongTinChiTietHoaDon,
+            'vietqr_url'                 => $hoaDon
+                ? OrderApiController::buildVietQrUrl($hoaDon->tong_tien, (string) $hoaDon->ma_hoa_don, 'qr_only')
+                : '',
         ]);
     }
 

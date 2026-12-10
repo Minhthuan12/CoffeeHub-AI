@@ -1256,8 +1256,8 @@
                     <div class="flex-grow-1">
                       <span class="fw-semibold text-dark">{{ it.ten_san_pham }}</span>
                       <span class="text-muted"> x{{ it.so_luong }}</span>
-                      <div v-if="it.tuy_chon && (it.tuy_chon.size || it.tuy_chon.da || it.tuy_chon.duong)" class="text-muted smaller">
-                        Size: {{ it.tuy_chon.size ? it.tuy_chon.size.label : '' }} • Đá: {{ it.tuy_chon.da ? it.tuy_chon.da.label : '' }} • Đường: {{ it.tuy_chon.duong ? it.tuy_chon.duong.label : '' }}
+                      <div v-if="it.tuy_chon && formatTuyChon(it.tuy_chon)" class="text-muted smaller">
+                        {{ formatTuyChon(it.tuy_chon) }}
                       </div>
                     </div>
                     <div class="fw-semibold text-dark">{{ formatVND(it.thanh_tien) }}</div>
@@ -1414,6 +1414,7 @@ export default {
       showTrackingModal: false,
       activeOrderState: null,
       pollingTimer: null,
+      vietqrConfig: { bank_id: 'MB', account_no: '', account_name: '', template: 'compact2' },
 
       // Trợ lý AI Barista (UC08)
       showAiModal: false,
@@ -1497,9 +1498,12 @@ export default {
 
     activeVietQrUrl() {
       if (!this.activeOrderState || !this.activeOrderState.order) return '';
-      const amount = this.activeOrderState.order.tong_tien;
-      const code = this.activeOrderState.order.ma_hoa_don;
-      return `https://img.vietqr.io/image/MB-06468111-compact2.png?amount=${amount}&addInfo=${encodeURIComponent(code)}&accountName=VO%20MINH%20THUAN`;
+      if (this.activeOrderState.order.vietqr_url) return this.activeOrderState.order.vietqr_url;
+      if (!this.vietqrConfig.account_no) return '';
+      const amount = Math.round(Number(this.activeOrderState.order.tong_tien) || 0);
+      const code = this.activeOrderState.order.ma_hoa_don || '';
+      const { bank_id, account_no, account_name, template } = this.vietqrConfig;
+      return `https://img.vietqr.io/image/${encodeURIComponent(bank_id)}-${encodeURIComponent(account_no)}-${encodeURIComponent(template || 'compact2')}.png?amount=${amount}&addInfo=${encodeURIComponent(code)}&accountName=${encodeURIComponent(account_name)}`;
     },
 
     trackingStep() {
@@ -1510,6 +1514,7 @@ export default {
   mounted() {
     this.detectAndInitTable();
     this.fetchMenuData();
+    this.fetchVietQrConfig();
     this.checkCustomerLogin();
 
     // Điều hướng nhanh modal thành viên từ router path hoặc query
@@ -1542,6 +1547,20 @@ export default {
     this.stopPolling();
   },
   methods: {
+    formatTuyChon(tc) {
+      return formatTuyChonText(tc);
+    },
+
+    fetchVietQrConfig() {
+      axios.get('http://127.0.0.1:8000/api/vietqr/config')
+        .then(res => {
+          if (res.data?.status && res.data.data) {
+            this.vietqrConfig = res.data.data;
+          }
+        })
+        .catch(() => {});
+    },
+
     formatVND(val) {
       return (Number(val) || 0).toLocaleString('vi-VN') + 'đ';
     },

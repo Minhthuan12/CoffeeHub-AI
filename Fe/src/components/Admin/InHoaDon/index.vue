@@ -115,7 +115,7 @@
 
             <!-- Hình thức thanh toán -->
             <div class="payment-info">
-                <div class="payment-method">Hình thức thanh toán: <strong>Tiền mặt</strong></div>
+                <div class="payment-method">Hình thức thanh toán: <strong>{{ paymentMethodLabel }}</strong></div>
                 <div class="thanks-msg">Cảm ơn quý khách đã sử dụng dịch vụ!</div>
             </div>
 
@@ -125,8 +125,8 @@
                 <div>Hẹn gặp lại quý khách</div>
 
                 <!-- QR Code Section -->
-                <div class="qr-container">
-                    <img :src="`https://img.vietqr.io/image/MB-06468111-qr_only.png?amount=${hoa_don?.tong_tien}&addInfo=${hoa_don?.ma_hoa_don}&accountName=VO%20MINH%20THUAN`" alt="QR Code"
+                <div class="qr-container" v-if="vietqr_url">
+                    <img :src="vietqr_url" alt="QR Code"
                         class="qr-code" />
                     <div class="qr-text">Quét để thanh toán / Phản hồi</div>
                 </div>
@@ -170,7 +170,16 @@ export default {
             thong_tin_khach_hang : null, // object
             thong_tin_ban : null, // object
             thong_tin_chi_tiet_hoa_don : null, // array
+            vietqr_url : '',
         }
+    },
+    computed: {
+        paymentMethodLabel() {
+            const pt = Number(this.hoa_don?.phuong_thuc_thanh_toan);
+            if (pt === 1) return 'Tiền mặt';
+            if (pt === 2) return 'Chuyển khoản (VietQR)';
+            return 'Chưa chọn';
+        },
     },
     mounted() {
         this.layDuLieu();
@@ -193,6 +202,7 @@ export default {
                 this.thong_tin_khach_hang = res.data.thong_tin_khach_hang;
                 this.thong_tin_ban = res.data.thong_tin_ban;
                 this.thong_tin_chi_tiet_hoa_don = res.data.thong_tin_chi_tiet_hoa_don;
+                this.vietqr_url = res.data.vietqr_url || '';
             })
             .catch((err) => {
                 console.error(err);

@@ -52,13 +52,15 @@ export function formatTuyChonText(tuyChon) {
   // Size
   if (obj.size && obj.size.ma) {
     parts.push(`Size ${obj.size.ma}`);
+  } else if (obj.size && (obj.size.ten || obj.size.label)) {
+    parts.push(obj.size.ten || obj.size.label);
   } else if (typeof obj.size === 'string') {
     parts.push(`Size ${obj.size}`);
   }
 
   // Đá
   let daStr = '';
-  if (obj.da && obj.da.ten) daStr = obj.da.ten;
+  if (obj.da && (obj.da.ten || obj.da.label)) daStr = obj.da.ten || obj.da.label;
   else if (obj.da && obj.da.ma) daStr = obj.da.ma;
   else if (typeof obj.da === 'string') daStr = obj.da;
 
@@ -69,7 +71,7 @@ export function formatTuyChonText(tuyChon) {
 
   // Đường
   let duongStr = '';
-  if (obj.duong && obj.duong.ten) duongStr = obj.duong.ten;
+  if (obj.duong && (obj.duong.ten || obj.duong.label)) duongStr = obj.duong.ten || obj.duong.label;
   else if (obj.duong && obj.duong.ma) duongStr = obj.duong.ma;
   else if (typeof obj.duong === 'string') duongStr = obj.duong;
 
@@ -82,7 +84,7 @@ export function formatTuyChonText(tuyChon) {
   if (Array.isArray(obj.toppings) && obj.toppings.length > 0) {
     const toppingNames = obj.toppings.map(t => {
       if (typeof t === 'string') return t;
-      return t.ten || t.name || t.id;
+      return t.ten || t.label || t.name || t.id;
     });
     parts.push(`+ ${toppingNames.join(', ')}`);
   }
