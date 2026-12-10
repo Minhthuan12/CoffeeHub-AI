@@ -8,6 +8,7 @@ use App\Models\CongThucMon;
 use App\Models\HoaDon;
 use App\Models\ChiTietHoaDon;
 use App\Models\NhaCungCap;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Carbon\Carbon;
@@ -20,27 +21,32 @@ class AiBaristaService
      * @param string $userMessage Câu hỏi/yêu cầu của khách
      * @param int|null $tableId Bàn khách đang ngồi
      * @param string|null $weather Ngữ cảnh thời tiết (nếu có: nắng nóng, mưa lạnh,...)
-     * @return array [ 'reply' => string, 'recommendations' => array, 'source' => 'gemini'|'heuristic' ]
+     * @return array [ 'reply' => string, 'recommendations' => array, 'source' => 'gemini'|'fallback' ]
      */
     public function generateBaristaResponse(string $userMessage, ?int $tableId = null, ?string $weather = null): array
     {
         // 1. Lấy danh sách thực đơn còn hàng
         $availableProducts = $this->getAvailableProducts();
 
-        // 2. Thử gọi Google Gemini API nếu có cấu hình API Key
-        $apiKey = env('GEMINI_API_KEY');
-        if (!empty($apiKey)) {
-            try {
-                $geminiResponse = $this->callGeminiApi($userMessage, $availableProducts, $weather, $apiKey);
-                if ($geminiResponse) {
-                    return $geminiResponse;
-                }
-            } catch (\Exception $e) {
-                Log::warning('Gemini API call failed, falling back to Heuristic Engine: ' . $e->getMessage());
+        // 2. Thử gọi Google Gemini API nếu có cấu hình API Key qua config()
+        $apiKey = (string) config('services.gemini.key', '');
+        $model  = (string) config('services.gemini.model', 'gemini-1.5-flash');
+        $fallbackReason = 'missing_key';
+
+        if ($apiKey !== '') {
+            $attempt = $this->callGeminiApi($userMessage, $availableProducts, $weather, $apiKey, $model);
+            if (!empty($attempt['result'])) {
+                return $attempt['result'];
             }
+            $fallbackReason = $attempt['reason'] ?? 'unknown';
         }
 
-        // 3. Fallback: Heuristic AI Barista Engine (Nghiệp vụ AI nội tại đảm bảo sẵn sàng 100%)
+        Log::warning('AI Barista fallback to heuristic engine', [
+            'reason' => $fallbackReason,
+            'model'  => $model,
+        ]);
+
+        // 3. Fallback: Heuristic AI Barista Engine
         return $this->heuristicBaristaEngine($userMessage, $availableProducts, $weather);
     }
 
@@ -55,9 +61,9 @@ class AiBaristaService
     }
 
     /**
-     * Gọi Google Gemini API (gemini-1.5-flash)
+     * Gọi Google Gemini API qua header x-goog-api-key
      */
-    protected function callGeminiApi(string $userMessage, $products, ?string $weather, string $apiKey): ?array
+    protected function callGeminiApi(string $userMessage, $products, ?string $weather, string $apiKey, string $model): array
     {
         $menuList = [];
         foreach ($products as $p) {
@@ -95,51 +101,67 @@ DANH MỤC THỰC ĐƠN HIỆN CÓ CỦA COFFEEHUB:
             $userPrompt .= " (Ngữ cảnh thời tiết hiện tại: {$weather})";
         }
 
-        $url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={$apiKey}";
+        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
 
-        $response = Http::timeout(6)->post($url, [
-            'contents' => [
-                [
-                    'role'  => 'user',
-                    'parts' => [
-                        ['text' => $systemPrompt . "\n\n" . $userPrompt]
-                    ]
-                ]
-            ],
-            'generationConfig' => [
-                'temperature'     => 0.7,
-                'maxOutputTokens' => 800,
-            ]
-        ]);
-
-        if ($response->successful()) {
-            $data = $response->json();
-            $rawText = $data['candidates'][0]['content']['parts'][0]['text'] ?? null;
-
-            if ($rawText) {
-                // Tách JSON recommendation nếu có
-                $recommendedIds = [];
-                $cleanReply = $rawText;
-
-                if (preg_match('/```json\s*(\{.*?\})\s*```/s', $rawText, $matches)) {
-                    $jsonContent = json_decode($matches[1], true);
-                    if (!empty($jsonContent['recommended_ids'])) {
-                        $recommendedIds = $jsonContent['recommended_ids'];
-                    }
-                    $cleanReply = trim(str_replace($matches[0], '', $rawText));
-                }
-
-                $recProducts = $products->whereIn('id', $recommendedIds)->values();
-
-                return [
-                    'reply'           => $cleanReply,
-                    'recommendations' => $recProducts,
-                    'source'          => 'gemini'
-                ];
+        try {
+            $caBundle = (string) config('services.gemini.ca_bundle', '');
+            $pending = Http::timeout(6)->withHeaders(['x-goog-api-key' => $apiKey]);
+            if ($caBundle !== '' && is_file($caBundle)) {
+                $pending = $pending->withOptions(['verify' => $caBundle]);
             }
+            $response = $pending->post($url, [
+                    'contents' => [
+                        [
+                            'role'  => 'user',
+                            'parts' => [
+                                ['text' => $systemPrompt . "\n\n" . $userPrompt]
+                            ]
+                        ]
+                    ],
+                    'generationConfig' => [
+                        'temperature'     => 0.7,
+                        'maxOutputTokens' => 800,
+                    ]
+                ]);
+        } catch (ConnectionException $e) {
+            return ['result' => null, 'reason' => 'timeout: ' . $e->getMessage()];
+        } catch (\Throwable $e) {
+            return ['result' => null, 'reason' => 'exception: ' . $e->getMessage()];
         }
 
-        return null;
+        if (!$response->successful()) {
+            $status = $response->status();
+            $group  = $status >= 500 ? '5xx' : ($status >= 400 ? '4xx' : 'http_error');
+            return ['result' => null, 'reason' => "{$group}_{$status}"];
+        }
+
+        $data = $response->json();
+        $rawText = $data['candidates'][0]['content']['parts'][0]['text'] ?? null;
+        if (!$rawText) {
+            return ['result' => null, 'reason' => 'empty_response'];
+        }
+
+        $recommendedIds = [];
+        $cleanReply = $rawText;
+
+        if (preg_match('/```json\s*(\{.*?\})\s*```/s', $rawText, $matches)) {
+            $jsonContent = json_decode($matches[1], true);
+            if (!empty($jsonContent['recommended_ids'])) {
+                $recommendedIds = $jsonContent['recommended_ids'];
+            }
+            $cleanReply = trim(str_replace($matches[0], '', $rawText));
+        }
+
+        $recProducts = $products->whereIn('id', $recommendedIds)->values();
+
+        return [
+            'reason' => null,
+            'result' => [
+                'reply'           => $cleanReply,
+                'recommendations' => $recProducts,
+                'source'          => 'gemini',
+            ],
+        ];
     }
 
     /**
@@ -207,7 +229,7 @@ DANH MỤC THỰC ĐƠN HIỆN CÓ CỦA COFFEEHUB:
         return [
             'reply'           => $fullReply,
             'recommendations' => $recProducts,
-            'source'          => 'heuristic'
+            'source'          => 'fallback'
         ];
     }
 

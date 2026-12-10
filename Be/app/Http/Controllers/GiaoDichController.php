@@ -17,10 +17,10 @@ class GiaoDichController extends Controller
 {
     public function getData()
     {
-        $mbAccount = config('vietqr.account_no', env('MB_BANK_ACCOUNT', '06468111'));
+        $mbAccount = config('vietqr.account_no', '06468111');
         $payload = [
-            'USERNAME'  => env('MB_BANK_USERNAME', $mbAccount),
-            'PASSWORD'  => env('MB_BANK_PASSWORD', 'Vominhthuan1107@@@'),
+            'USERNAME'  => config('vietqr.username', $mbAccount),
+            'PASSWORD'  => config('vietqr.password', ''),
             'DAY_BEGIN' => Carbon::now()->format('d/m/Y'),
             'DAY_END'   => Carbon::now()->format('d/m/Y'),
             'NUMBER_MB' => $mbAccount,

@@ -106,7 +106,7 @@ class AiBaristaController extends Controller
             'sender'     => 'AI',
             'content'    => $aiResult['reply'],
             'metadata'   => [
-                'source'           => $aiResult['source'] ?? 'heuristic',
+                'source'           => $aiResult['source'] ?? 'fallback',
                 'recommended_ids'  => $recIds,
             ],
             'timestamp'  => Carbon::now(),
@@ -127,7 +127,7 @@ class AiBaristaController extends Controller
             'session_id'      => $session->id,
             'reply'           => $aiResult['reply'],
             'recommendations' => $recommendedProducts,
-            'source'          => $aiResult['source'] ?? 'heuristic'
+            'source'          => $aiResult['source'] ?? 'fallback'
         ]);
     }
 
