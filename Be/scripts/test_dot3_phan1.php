@@ -130,7 +130,8 @@ assertCheck(
 // 1.1 & 1.2: Tùy chọn món lịch sử khách & InHoaDon phương thức + QR
 // ------------------------------------------------------------------
 echo "\n--- 1.1 & 1.2: Tùy chọn món (tuy_chon) & InHoaDon ---\n";
-$emptyBan = Ban::where('tinh_trang', 1)->whereNotIn('id', HoaDon::where('tinh_trang', 0)->pluck('id_ban')->toArray())->first();
+$emptyBan = Ban::where('tinh_trang', 1)->whereNotIn('id', HoaDon::where('tinh_trang', 0)->pluck('id_ban')->toArray())->first()
+    ?? Ban::whereNotIn('id', HoaDon::where('tinh_trang', 0)->pluck('id_ban')->toArray())->first();
 $spTest = SanPham::where('tinh_trang', 1)->first();
 
 $custEmail = 'test_dot3_cust_' . time() . '@coffeehub.local';

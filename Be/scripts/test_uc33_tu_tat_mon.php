@@ -88,7 +88,8 @@ $createdPxIds = [];
 try {
     $danhMuc = DanhMuc::first();
     $ncc = NhaCungCap::first();
-    $ban = Ban::first();
+    $openBanIds = HoaDon::where('tinh_trang', 0)->whereNotNull('id_ban')->pluck('id_ban')->toArray();
+    $ban = Ban::whereNotIn('id', $openBanIds)->first() ?? Ban::first();
 
     // Tạo nguyên liệu test tồn ban đầu = 10
     $nl = NguyenLieu::create([
@@ -183,7 +184,7 @@ try {
     [$cApr, $dApr] = httpReq('POST', $baseUrl . "/pos/orders/{$hdId}/approve", ['xac_nhan_thu_tien' => true], $tokenThuNgan);
     check($cApr === 200 && ($dApr['status'] ?? 0) == 1, '2b. Duyệt đơn chuyển bếp KDS OK');
 
-    $ctRow = ChiTietHoaDon::where('id_hoa_don', $hdId)->first();
+    $ctRow = ChiTietHoaDon::where('id_hoa_don', $hdId)->where('id_san_pham', $spAuto->id)->orderByDesc('id')->first();
     [$cDone, $dDone] = httpReq('POST', $baseUrl . "/kds/orders/{$ctRow->id}/complete", [], $tokenMaster);
     check($cDone === 200 && ($dDone['status'] ?? 0) == 1, '2c. Barista hoàn tất món trừ BOM -> NL về 0');
 

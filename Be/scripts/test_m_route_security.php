@@ -120,8 +120,8 @@ check(
     '0. Login khách hàng và 5 vai trò nhân viên non-master OK'
 );
 
-$banA = Ban::where('tinh_trang', 1)->first();
-$banB = Ban::where('tinh_trang', 1)->where('id', '!=', $banA?->id)->first();
+$banA = Ban::first();
+$banB = Ban::where('id', '!=', $banA?->id)->first();
 $sp   = SanPham::where('tinh_trang', 1)->first();
 
 $createdHdIds = [];

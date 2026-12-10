@@ -243,6 +243,10 @@ try {
     HoaDon::whereIn('id', $createdHdIds)->update(['created_at' => now()->subMinutes(5)]);
 
     // 6. Đơn đã thanh toán tiền mặt trong phiên ca -> hủy món hoàn tiền mặt -> Z-Report trừ đúng + thống kê bỏ món đã hủy
+    $todayStr = date('Y-m-d');
+    [, $dTkBefore] = httpReq('GET', $baseUrl . "/admin/thong-ke/doanh-thu-7-ngay?tu_ngay={$todayStr}&den_ngay={$todayStr}", null, $tokenMaster);
+    $revBefore = (float) ($dTkBefore['list'][0]['tong_doanh_thu'] ?? 0);
+
     [$cOpenShift, $dOpenShift] = httpReq('POST', $baseUrl . '/admin/phien-ca/mo-ca', ['tien_dau_ca' => 100000], $tokenThuNgan);
     $shiftId = $dOpenShift['data']['id'] ?? null;
     if ($shiftId) {
@@ -312,11 +316,12 @@ try {
         '6c. Z-Report trả hoan_tien_huy_mon=40,000 và bỏ qua món đã hủy (tinh_trang=3)'
     );
 
-    // Thống kê doanh thu theo ngày hôm nay chỉ tính 60,000 (không tính 40,000 của dòng đã hủy)
+    // Thống kê doanh thu theo ngày hôm nay chỉ tăng thêm đúng 60,000 (không tính 40,000 của dòng đã hủy)
     $today = date('Y-m-d');
     [$cTk, $dTk] = httpReq('GET', $baseUrl . "/admin/thong-ke/doanh-thu-7-ngay?tu_ngay={$today}&den_ngay={$today}", null, $tokenMaster);
     $revToday = (float) ($dTk['list'][0]['tong_doanh_thu'] ?? 0);
-    check($cTk === 200 && $revToday === 60000.0, '7. Thống kê doanh thu chỉ tính 60,000đ (không tính dòng Đã hủy 40,000đ)', "actual={$revToday}");
+    $revDelta = round($revToday - $revBefore, 2);
+    check($cTk === 200 && $revDelta === 60000.0, '7. Thống kê doanh thu chỉ tính +60,000đ (không tính dòng Đã hủy 40,000đ)', "before={$revBefore} actual={$revToday} delta={$revDelta}");
 
     // 8. Kiểm tra liên ca: Hóa đơn tiền mặt ở ca A (đã chốt), hủy món + hoàn tiền mặt duyệt ở ca B
     [, $dOpenA] = httpReq('POST', $baseUrl . '/admin/phien-ca/mo-ca', ['tien_dau_ca' => 50000], $tokenThuNgan);

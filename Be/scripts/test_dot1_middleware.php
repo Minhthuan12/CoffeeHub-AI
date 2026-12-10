@@ -474,7 +474,8 @@ if ($recipe) {
 // ------------------------------------------------------------------
 echo "\n--- MỤC 5 + A2: UC16 VietQR Reconciliation ---\n";
 
-$emptyBan = Ban::where('tinh_trang', 1)->whereNotIn('id', HoaDon::where('tinh_trang', 0)->pluck('id_ban')->toArray())->first();
+$emptyBan = Ban::where('tinh_trang', 1)->whereNotIn('id', HoaDon::where('tinh_trang', 0)->pluck('id_ban')->toArray())->first()
+    ?? Ban::whereNotIn('id', HoaDon::where('tinh_trang', 0)->pluck('id_ban')->toArray())->first();
 $spTest = SanPham::where('tinh_trang', 1)->first();
 if ($emptyBan && $spTest) {
     $origBanStatus = $emptyBan->tinh_trang;

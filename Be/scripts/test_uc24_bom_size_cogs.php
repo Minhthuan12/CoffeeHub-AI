@@ -147,6 +147,10 @@ try {
     ]);
     $createdSpIds = [$spA->id, $spB->id];
 
+    $today = date('Y-m-d');
+    [, $dProfitBefore] = httpReq('GET', $baseUrl . "/admin/thong-ke/bao-cao-lai-gop?tu_ngay={$today}&den_ngay={$today}", null, $tokenKeToan);
+    $sumBefore = $dProfitBefore['summary'] ?? [];
+
     // Thêm công thức qua HTTP API thật
     [$c1, ] = httpReq('POST', $baseUrl . '/admin/cong-thuc-mon/store', [
         'id_san_pham' => $spA->id, 'id_nguyen_lieu' => $nl1->id, 'so_luong' => 10, 'don_vi' => 'g', 'size' => 'ALL',
@@ -244,16 +248,20 @@ try {
     $today = date('Y-m-d');
     [$cProfitOk, $dProfitOk] = httpReq('GET', $baseUrl . "/admin/thong-ke/bao-cao-lai-gop?tu_ngay={$today}&den_ngay={$today}", null, $tokenKeToan);
     $sum = $dProfitOk['summary'] ?? [];
-    // Doanh thu có giá vốn = 40000 + 35000 = 75000; COGS = 5000 + 3900 = 8900; Lãi gộp = 66100; dòng NULL = 1 (20000)
+    $dRev  = round((float) ($sum['doanh_thu_co_gia_von'] ?? 0) - (float) ($sumBefore['doanh_thu_co_gia_von'] ?? 0), 2);
+    $dCogs = round((float) ($sum['tong_gia_von'] ?? 0) - (float) ($sumBefore['tong_gia_von'] ?? 0), 2);
+    $dLai  = round((float) ($sum['lai_gop'] ?? 0) - (float) ($sumBefore['lai_gop'] ?? 0), 2);
+    $dNull = (int) ($sum['so_dong_chua_co_gia_von'] ?? 0) - (int) ($sumBefore['so_dong_chua_co_gia_von'] ?? 0);
+    // Delta doanh thu có giá vốn = 40000 + 35000 = 75000; COGS = 5000 + 3900 = 8900; Lãi gộp = 66100; dòng NULL tăng = 1 (20000)
     check(
         $cProfitOk === 200
-        && (float) ($sum['doanh_thu_co_gia_von'] ?? 0) === 75000.0
-        && (float) ($sum['tong_gia_von'] ?? 0) === 8900.0
-        && (float) ($sum['lai_gop'] ?? 0) === 66100.0
-        && (int) ($sum['so_dong_chua_co_gia_von'] ?? 0) >= 1
+        && $dRev === 75000.0
+        && $dCogs === 8900.0
+        && $dLai === 66100.0
+        && $dNull === 1
         && str_contains(strtolower($sum['ghi_chu'] ?? ''), 'chưa có giá vốn'),
-        '4. Báo cáo lãi gộp chính xác (75k - 8.9k = 66.1k) và đếm riêng dòng chưa có giá vốn',
-        json_encode($sum)
+        '4. Báo cáo lãi gộp chính xác (+75k - +8.9k = +66.1k) và đếm riêng +1 dòng chưa có giá vốn',
+        json_encode(['dRev' => $dRev, 'dCogs' => $dCogs, 'dLai' => $dLai, 'dNull' => $dNull])
     );
 
     // 5. UC33 vẫn chạy: cho NL1 về 0 qua bán spB size L (42.2 + thêm 1 lần = về 0)
