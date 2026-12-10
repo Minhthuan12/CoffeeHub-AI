@@ -17,6 +17,7 @@ class ThemMoiPhieuNhapKhoRequest extends FormRequest
             'tong_tien' => 'nullable|integer|min:0',
             'ghi_chu' => 'nullable|string|max:255',
             'id_nhan_vien' => 'nullable|integer|exists:nhan_viens,id',
+            'id_nha_cung_cap' => 'nullable|integer',
         ];
     }
 

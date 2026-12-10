@@ -24,6 +24,10 @@ use App\Http\Controllers\ChiTietPhieuNhapController;
 use App\Http\Controllers\AiBaristaController;
 use App\Http\Controllers\ThongKeController;
 use App\Http\Controllers\PhienCaController;
+use App\Http\Controllers\PhieuXuatKhoController;
+use App\Http\Controllers\KhachHangAuthController;
+use App\Http\Controllers\CaLamViecController;
+use App\Http\Controllers\PhanCongCaLamController;
 
 Route::get('/user', function (Request $request) {
     return $request->user();
@@ -40,6 +44,25 @@ Route::get('/check-login', [NhanVienController::class, 'checkLogin']);
 Route::post('/quen-mat-khau', [NhanVienController::class, 'quenMatKhau']);
 Route::post('/dat-mat-khau-moi', [NhanVienController::class, 'datMatKhauMoi']);
 Route::get('/lay-giao-dich', [GiaoDichController::class, 'getData']);
+
+// ==========================================
+// TÀI KHOẢN KHÁCH HÀNG THÀNH VIÊN (UC01, UC02, UC03, UC04, UC05)
+// ==========================================
+Route::prefix('khach-hang')->group(function () {
+    // Công khai
+    Route::post('/dang-ky', [KhachHangAuthController::class, 'dangKy']);
+    Route::post('/dang-nhap', [KhachHangAuthController::class, 'dangNhap']);
+    Route::get('/check-login', [KhachHangAuthController::class, 'checkLogin']);
+
+    // Yêu cầu token khách hàng thành viên
+    Route::middleware('checkLoginKhachHang')->group(function () {
+        Route::post('/dang-xuat', [KhachHangAuthController::class, 'dangXuat']);
+        Route::post('/doi-mat-khau', [KhachHangAuthController::class, 'doiMatKhau']);
+        Route::get('/ho-so', [KhachHangAuthController::class, 'getProfile']);
+        Route::post('/cap-nhat-ho-so', [KhachHangAuthController::class, 'updateProfile']);
+        Route::get('/lich-su-don', [KhachHangAuthController::class, 'getLichSuDon']);
+    });
+});
 
 // Public Menu & Bàn cho Khách quét mã QR
 Route::get('/menu/public', [SanPhamController::class, 'getDataActive']);
@@ -156,6 +179,39 @@ Route::prefix('admin')->group(function () {
         Route::post('/delete', [ChiTietPhieuNhapController::class, 'destroy'])->middleware('checkLogin:52');
     });
 
+    // Phiếu xuất kho thủ công (UC31)
+    Route::prefix('phieu-xuat-kho')->group(function () {
+        Route::get('/get-data', [PhieuXuatKhoController::class, 'getData'])->middleware('checkLogin:131');
+        Route::get('/get-theo-phieu-xuat/{id}', [PhieuXuatKhoController::class, 'getTheoPhieuXuat'])->middleware('checkLogin:131');
+        Route::post('/store', [PhieuXuatKhoController::class, 'store'])->middleware('checkLogin:131');
+        Route::post('/chot-phieu', [PhieuXuatKhoController::class, 'chotPhieu'])->middleware('checkLogin:131');
+        Route::post('/huy-chot-phieu', [PhieuXuatKhoController::class, 'huyChotPhieu'])->middleware('checkLogin:131');
+        Route::post('/delete', [PhieuXuatKhoController::class, 'destroy'])->middleware('checkLogin:131');
+        Route::post('/them-chi-tiet', [PhieuXuatKhoController::class, 'themChiTiet'])->middleware('checkLogin:131');
+        Route::post('/xoa-chi-tiet', [PhieuXuatKhoController::class, 'xoaChiTiet'])->middleware('checkLogin:131');
+    });
+
+    // Ca làm việc & Phân công ca làm (UC35)
+    Route::prefix('ca-lam-viec')->group(function () {
+        Route::get('/get-data', [CaLamViecController::class, 'getData'])->middleware('checkLogin:35');
+        Route::get('/get-data-active', [CaLamViecController::class, 'getDataActive'])->middleware('checkLogin:36');
+        Route::post('/store', [CaLamViecController::class, 'store'])->middleware('checkLogin:37');
+        Route::post('/delete', [CaLamViecController::class, 'destroy'])->middleware('checkLogin:38');
+        Route::post('/update', [CaLamViecController::class, 'update'])->middleware('checkLogin:39');
+        Route::post('/change-status', [CaLamViecController::class, 'changeStatus'])->middleware('checkLogin:40');
+    });
+
+    Route::prefix('phan-cong-ca-lam')->group(function () {
+        Route::get('/get-data', [PhanCongCaLamController::class, 'getData'])->middleware('checkLogin:41');
+        Route::post('/store', [PhanCongCaLamController::class, 'store'])->middleware('checkLogin:42');
+        Route::post('/delete', [PhanCongCaLamController::class, 'destroy'])->middleware('checkLogin:43');
+        Route::post('/update', [PhanCongCaLamController::class, 'update'])->middleware('checkLogin:44');
+        Route::post('/change-status', [PhanCongCaLamController::class, 'changeStatus'])->middleware('checkLogin:45');
+        Route::post('/lich-tuan', [PhanCongCaLamController::class, 'lichTuan'])->middleware('checkLogin:41,126');
+        Route::post('/dang-ky-ca-nhan', [PhanCongCaLamController::class, 'dangKyCaNhan'])->middleware('checkLogin:126');
+        Route::post('/phan-cong-cong-ty', [PhanCongCaLamController::class, 'phanCongCongTy'])->middleware('checkLogin:42');
+    });
+
     // Danh mục
     Route::prefix('danh-muc')->group(function () {
         Route::get('/get-data', [DanhMucController::class, 'getData'])->middleware('checkLogin:53');
@@ -267,11 +323,11 @@ Route::prefix('admin')->group(function () {
 
     // Quản lý Phiên Ca & Giao Ca (UC30)
     Route::prefix('phien-ca')->group(function () {
-        Route::get('/ca-hien-tai', [PhienCaController::class, 'kiemTraCaHienTai'])->middleware('checkLogin');
-        Route::post('/mo-ca', [PhienCaController::class, 'moCa'])->middleware('checkLogin');
-        Route::get('/du-lieu-chot-ca/{id?}', [PhienCaController::class, 'duLieuChotCa'])->middleware('checkLogin');
-        Route::post('/chot-ca', [PhienCaController::class, 'chotCa'])->middleware('checkLogin');
-        Route::get('/z-report/{id}', [PhienCaController::class, 'zReport'])->middleware('checkLogin');
-        Route::get('/lich-su', [PhienCaController::class, 'lichSu'])->middleware('checkLogin');
+        Route::get('/ca-hien-tai', [PhienCaController::class, 'kiemTraCaHienTai'])->middleware('checkLogin:129,130');
+        Route::post('/mo-ca', [PhienCaController::class, 'moCa'])->middleware('checkLogin:129');
+        Route::get('/du-lieu-chot-ca/{id?}', [PhienCaController::class, 'duLieuChotCa'])->middleware('checkLogin:129');
+        Route::post('/chot-ca', [PhienCaController::class, 'chotCa'])->middleware('checkLogin:129');
+        Route::get('/z-report/{id}', [PhienCaController::class, 'zReport'])->middleware('checkLogin:129,130');
+        Route::get('/lich-su', [PhienCaController::class, 'lichSu'])->middleware('checkLogin:130');
     });
 });

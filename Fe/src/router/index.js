@@ -53,6 +53,12 @@ const routes = [
     beforeEnter: checkLogin
   },
   {
+    path: "/admin/nhap-xuat-kho",
+    alias: ["/admin/phieu-nhap", "/admin/phieu-xuat"],
+    component: () => import("../components/Admin/Kho/NhapXuat/index.vue"),
+    beforeEnter: checkLogin
+  },
+  {
     path: "/admin/khu-vuc-ban",
     component: () => import("../components/Admin/KhuVucBan/index.vue"),
     beforeEnter: checkLogin
@@ -169,7 +175,15 @@ const routes = [
   },
   {
     path: "/menu",
-    alias: ["/khach-hang/menu", "/order"],
+    alias: [
+      "/khach-hang/menu",
+      "/order",
+      "/khach-hang/dang-nhap",
+      "/khach-hang/dang-ky",
+      "/khach-hang/tai-khoan",
+      "/khach-hang/ho-so",
+      "/khach-hang/lich-su-don"
+    ],
     component: () => import("../components/KhachHang/Menu/index.vue"),
     meta: { layout: 'blank' }
   },

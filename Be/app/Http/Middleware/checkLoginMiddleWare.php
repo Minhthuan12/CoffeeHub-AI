@@ -15,14 +15,36 @@ class checkLoginMiddleWare
      *
      * @param  Closure(Request): (Response)  $next
      */
-    public function handle(Request $request, Closure $next, $id_chuc_nang = null): Response
+    public function handle(Request $request, Closure $next, ...$id_chuc_nangs): Response
     {
         $user = Auth::guard("sanctum")->user();
         if ($user) {
+            // Chặn tuyệt đối tài khoản khách hàng không được truy cập API quản trị admin
+            if (!($user instanceof \App\Models\NhanVien)) {
+                return response()->json([
+                    'status' => 0,
+                    'message' => 'Tài khoản khách hàng không có quyền truy cập khu vực quản trị!',
+                ], 403);
+            }
+
             $id_quyen = $user->id_chuc_vu;
-            $check_quyen = ChiTietPhanQuyen::where('id_quyen', $id_quyen)
-                                           ->where("id_chuc_nang", $id_chuc_nang)
-                                           ->first();
+            $allowedIds = [];
+            foreach ($id_chuc_nangs as $arg) {
+                foreach (explode(',', (string)$arg) as $part) {
+                    $trimmed = trim($part);
+                    if ($trimmed !== '') {
+                        $allowedIds[] = $trimmed;
+                    }
+                }
+            }
+            $allowedIds = array_values(array_unique($allowedIds));
+
+            $check_quyen = null;
+            if (!empty($allowedIds)) {
+                $check_quyen = ChiTietPhanQuyen::where('id_quyen', $id_quyen)
+                                               ->whereIn('id_chuc_nang', $allowedIds)
+                                               ->first();
+            }
 
             if (!$check_quyen && $user->is_master != 1) {
                 return response()->json([
