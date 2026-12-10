@@ -46,8 +46,12 @@ php artisan serve
 Backend sẽ khởi chạy tại: `http://127.0.0.1:8000`
 
 ### 2. Chạy Frontend (FE)
-* **Cách 1 (XAMPP Apache):** Bật Apache trên XAMPP Control Panel và truy cập `http://localhost/AICoffeeHub/Fe/`
-* **Cách 2:** Mở trực tiếp file `Fe/index.html` trên trình duyệt bất kỳ.
+* **Dev server (`Fe/`):** chạy `npm install && npm run dev` (Vite đã cấu hình `host: true`, lắng nghe cổng `5173`).
+
+### 3. Chạy demo quét QR bàn trên điện thoại qua mạng LAN
+1. Chạy BE lắng nghe toàn mạng: `cd Be && php artisan serve --host=0.0.0.0 --port=8000` (BE `config/cors.php` đã mở `allowed_origins => ['*']`).
+2. Xem IP LAN của máy (chạy `ipconfig`, ví dụ `192.168.1.25`), điền `VITE_PUBLIC_MENU_URL=http://192.168.1.25:5173` vào `Fe/.env`.
+3. Khởi động lại `cd Fe && npm run dev`, mở modal **In Mã QR** ở màn Quản lý Bàn và quét bằng camera điện thoại cùng Wi-Fi (mở cổng 8000/5173 trên Windows Firewall nếu bị chặn).
 
 ---
 

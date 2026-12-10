@@ -125,6 +125,10 @@
             <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
           </div>
           <div class="modal-body">
+            <div v-if="isQrLocalhostWarning" class="alert alert-warning py-2 px-3 small mb-3">
+              <i class="fa-solid fa-triangle-exclamation me-1"></i>
+              Đang dùng localhost, điện thoại sẽ không mở được. Hãy cấu hình <code>VITE_PUBLIC_MENU_URL</code> trong <code>Fe/.env</code> bằng IP LAN (ví dụ <code>http://192.168.1.100:5173</code>).
+            </div>
             <div v-if="qr_loading" class="text-center py-4 text-muted">Đang tạo mã QR...</div>
             <div v-else class="row g-3 justify-content-center">
               <div v-for="card in qr_cards" :key="card.id" :class="qr_cards.length === 1 ? 'col-12 col-sm-7' : 'col-12 col-sm-6 col-md-4'">
@@ -175,12 +179,20 @@ export default {
     list_ban_loc() {
       if (!this.key_search) return this.list_ban;
       return this.list_ban.filter(item => item.ten_ban && item.ten_ban.toLowerCase().includes(this.key_search.toLowerCase().trim()));
+    },
+    qrBaseUrl() {
+      const configured = (import.meta.env.VITE_PUBLIC_MENU_URL || '').trim().replace(/\/+$/, '');
+      return configured || window.location.origin;
+    },
+    isQrLocalhostWarning() {
+      const configured = (import.meta.env.VITE_PUBLIC_MENU_URL || '').trim();
+      return !configured || /\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(this.qrBaseUrl);
     }
   },
   mounted() { this.loadDataBan(); this.loadKhuVuc(); },
   methods: {
     buildQrUrl(token) {
-      return `${window.location.origin}/menu?t=${encodeURIComponent(token || '')}`;
+      return `${this.qrBaseUrl}/menu?t=${encodeURIComponent(token || '')}`;
     },
     async buildQrCards(bans) {
       this.qr_loading = true;
