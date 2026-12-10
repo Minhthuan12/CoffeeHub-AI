@@ -580,15 +580,15 @@ class OrderApiController extends Controller
             ->get();
 
         foreach ($items as $item) {
-            $item->recipes = \App\Models\CongThucMon::join('nguyen_lieus', 'cong_thuc_mons.id_nguyen_lieu', '=', 'nguyen_lieus.id')
-                ->where('cong_thuc_mons.id_san_pham', $item->id_san_pham)
-                ->select(
-                    'nguyen_lieus.ten_nguyen_lieu',
-                    'cong_thuc_mons.so_luong as dinh_luong',
-                    'cong_thuc_mons.don_vi',
-                    'nguyen_lieus.so_luong_ton'
-                )
-                ->get();
+            $size = \App\Services\BomDeductionService::resolveSizeCode($item->tuy_chon);
+            $resolved = \App\Services\BomDeductionService::resolveRecipeForProductAndSize((int) $item->id_san_pham, $size);
+            $item->size_code = $size;
+            $item->recipes = array_map(fn ($r) => [
+                'ten_nguyen_lieu' => $r['ten_nguyen_lieu'],
+                'dinh_luong'      => $r['so_luong'],
+                'don_vi'          => $r['don_vi'],
+                'so_luong_ton'    => $r['so_luong_ton'],
+            ], $resolved['items']);
         }
 
         return response()->json([
@@ -645,19 +645,9 @@ class OrderApiController extends Controller
         $results = [];
 
         foreach ($products as $sp) {
-            $recipes = \App\Models\CongThucMon::join('nguyen_lieus', 'cong_thuc_mons.id_nguyen_lieu', '=', 'nguyen_lieus.id')
-                ->where('cong_thuc_mons.id_san_pham', $sp->id)
-                ->select(
-                    'cong_thuc_mons.id',
-                    'nguyen_lieus.ten_nguyen_lieu',
-                    'cong_thuc_mons.so_luong',
-                    'cong_thuc_mons.don_vi',
-                    'nguyen_lieus.don_vi_tinh'
-                )
-                ->get();
-
-            // Ước tính giá vốn nguyên liệu (COGS) trung bình 30% giá bán
-            $cogs = round($sp->gia_ban * 0.3);
+            $defaultSize = \App\Services\BomDeductionService::getDefaultSizeCode();
+            $resolved = \App\Services\BomDeductionService::resolveRecipeForProductAndSize((int) $sp->id, $sp->kich_thuoc ?: $defaultSize);
+            $cogs = \App\Services\BomDeductionService::estimateCogs((int) $sp->id, $sp->kich_thuoc ?: $defaultSize);
             $margin = $sp->gia_ban > 0 ? round((($sp->gia_ban - $cogs) / $sp->gia_ban) * 100, 1) : 0;
 
             $results[] = [
@@ -667,7 +657,7 @@ class OrderApiController extends Controller
                 'gia_ban'           => $sp->gia_ban,
                 'gia_von'           => $cogs,
                 'ty_suat_loi_nhuan' => $margin,
-                'recipes'           => $recipes
+                'recipes'           => $resolved['items'],
             ];
         }
 

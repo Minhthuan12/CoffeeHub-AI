@@ -593,4 +593,133 @@ class ThongKeController extends Controller
             'data'       => $list
         ]);
     }
+
+    /**
+     * UC24: Báo cáo giá vốn (COGS) & Lãi gộp theo khoảng ngày (quyền 140).
+     * Dòng chi_tiet_hoa_dons có gia_von IS NULL (dữ liệu cũ) được đếm riêng và ghi "chưa có giá vốn", không tự bịa.
+     */
+    public function baoCaoLaiGop(Request $request)
+    {
+        $tuNgay = $request->input('tu_ngay');
+        $denNgay = $request->input('den_ngay');
+
+        $baseQuery = ChiTietHoaDon::join('hoa_dons', 'chi_tiet_hoa_dons.id_hoa_don', '=', 'hoa_dons.id')
+            ->join('san_phams', 'chi_tiet_hoa_dons.id_san_pham', '=', 'san_phams.id')
+            ->where('hoa_dons.tinh_trang', HoaDon::TRANG_THAI_DA_THANH_TOAN)
+            ->where('chi_tiet_hoa_dons.tinh_trang', '!=', ChiTietHoaDon::TRANG_THAI_DA_HUY);
+
+        if ($tuNgay) {
+            $baseQuery->whereDate('hoa_dons.created_at', '>=', $tuNgay);
+        }
+        if ($denNgay) {
+            $baseQuery->whereDate('hoa_dons.created_at', '<=', $denNgay);
+        }
+
+        $summaryRow = (clone $baseQuery)->selectRaw('
+            COALESCE(SUM(chi_tiet_hoa_dons.so_luong * chi_tiet_hoa_dons.don_gia), 0) as doanh_thu_mon,
+            COALESCE(SUM(CASE WHEN chi_tiet_hoa_dons.gia_von IS NOT NULL THEN chi_tiet_hoa_dons.so_luong * chi_tiet_hoa_dons.don_gia ELSE 0 END), 0) as doanh_thu_co_gia_von,
+            COALESCE(SUM(CASE WHEN chi_tiet_hoa_dons.gia_von IS NULL THEN chi_tiet_hoa_dons.so_luong * chi_tiet_hoa_dons.don_gia ELSE 0 END), 0) as doanh_thu_chua_co_gia_von,
+            COALESCE(SUM(chi_tiet_hoa_dons.gia_von), 0) as tong_gia_von,
+            SUM(CASE WHEN chi_tiet_hoa_dons.gia_von IS NOT NULL THEN 1 ELSE 0 END) as so_dong_co_gia_von,
+            SUM(CASE WHEN chi_tiet_hoa_dons.gia_von IS NULL THEN 1 ELSE 0 END) as so_dong_chua_co_gia_von
+        ')->first();
+
+        $invoiceRevenueQuery = HoaDon::where('tinh_trang', HoaDon::TRANG_THAI_DA_THANH_TOAN);
+        if ($tuNgay) {
+            $invoiceRevenueQuery->whereDate('created_at', '>=', $tuNgay);
+        }
+        if ($denNgay) {
+            $invoiceRevenueQuery->whereDate('created_at', '<=', $denNgay);
+        }
+        $tongDoanhThuThucThu = (float) $invoiceRevenueQuery->sum('tong_tien');
+
+        $doanhThuCoGiaVon = (float) ($summaryRow->doanh_thu_co_gia_von ?? 0);
+        $tongGiaVon = (float) ($summaryRow->tong_gia_von ?? 0);
+        $laiGop = round($doanhThuCoGiaVon - $tongGiaVon, 2);
+        $bienLaiGop = $doanhThuCoGiaVon > 0 ? round(($laiGop / $doanhThuCoGiaVon) * 100, 1) : null;
+
+        $byDay = (clone $baseQuery)
+            ->selectRaw('
+                DATE(hoa_dons.created_at) as ngay,
+                COALESCE(SUM(chi_tiet_hoa_dons.so_luong * chi_tiet_hoa_dons.don_gia), 0) as doanh_thu,
+                COALESCE(SUM(CASE WHEN chi_tiet_hoa_dons.gia_von IS NOT NULL THEN chi_tiet_hoa_dons.so_luong * chi_tiet_hoa_dons.don_gia ELSE 0 END), 0) as doanh_thu_co_gia_von,
+                COALESCE(SUM(chi_tiet_hoa_dons.gia_von), 0) as tong_gia_von,
+                SUM(CASE WHEN chi_tiet_hoa_dons.gia_von IS NOT NULL THEN 1 ELSE 0 END) as so_dong_co_gia_von,
+                SUM(CASE WHEN chi_tiet_hoa_dons.gia_von IS NULL THEN 1 ELSE 0 END) as so_dong_chua_co_gia_von
+            ')
+            ->groupBy(DB::raw('DATE(hoa_dons.created_at)'))
+            ->orderBy('ngay', 'desc')
+            ->get()
+            ->map(function ($row) {
+                $dtCoVon = (float) $row->doanh_thu_co_gia_von;
+                $gv = (float) $row->tong_gia_von;
+                $lg = round($dtCoVon - $gv, 2);
+                $nullCount = (int) $row->so_dong_chua_co_gia_von;
+                return [
+                    'ngay'                      => $row->ngay,
+                    'doanh_thu'                 => (float) $row->doanh_thu,
+                    'doanh_thu_co_gia_von'      => $dtCoVon,
+                    'tong_gia_von'              => (int) $row->so_dong_co_gia_von > 0 ? $gv : null,
+                    'lai_gop'                   => (int) $row->so_dong_co_gia_von > 0 ? $lg : null,
+                    'so_dong_co_gia_von'        => (int) $row->so_dong_co_gia_von,
+                    'so_dong_chua_co_gia_von'   => $nullCount,
+                    'ghi_chu'                   => $nullCount > 0 ? "{$nullCount} dòng chưa có giá vốn" : 'Đầy đủ giá vốn',
+                ];
+            });
+
+        $byProduct = (clone $baseQuery)
+            ->selectRaw('
+                san_phams.id,
+                san_phams.ten_san_pham,
+                SUM(chi_tiet_hoa_dons.so_luong) as tong_so_luong,
+                COALESCE(SUM(chi_tiet_hoa_dons.so_luong * chi_tiet_hoa_dons.don_gia), 0) as doanh_thu,
+                COALESCE(SUM(CASE WHEN chi_tiet_hoa_dons.gia_von IS NOT NULL THEN chi_tiet_hoa_dons.so_luong * chi_tiet_hoa_dons.don_gia ELSE 0 END), 0) as doanh_thu_co_gia_von,
+                SUM(chi_tiet_hoa_dons.gia_von) as tong_gia_von,
+                SUM(CASE WHEN chi_tiet_hoa_dons.gia_von IS NOT NULL THEN 1 ELSE 0 END) as so_dong_co_gia_von,
+                SUM(CASE WHEN chi_tiet_hoa_dons.gia_von IS NULL THEN 1 ELSE 0 END) as so_dong_chua_co_gia_von
+            ')
+            ->groupBy('san_phams.id', 'san_phams.ten_san_pham')
+            ->orderByDesc('doanh_thu')
+            ->get()
+            ->map(function ($row) {
+                $hasCogs = (int) $row->so_dong_co_gia_von > 0;
+                $dtCoVon = (float) $row->doanh_thu_co_gia_von;
+                $gv = $row->tong_gia_von !== null ? (float) $row->tong_gia_von : null;
+                $lg = ($hasCogs && $gv !== null) ? round($dtCoVon - $gv, 2) : null;
+                $nullCount = (int) $row->so_dong_chua_co_gia_von;
+                return [
+                    'id_san_pham'             => (int) $row->id,
+                    'ten_san_pham'            => $row->ten_san_pham,
+                    'tong_so_luong'           => (int) $row->tong_so_luong,
+                    'doanh_thu'               => (float) $row->doanh_thu,
+                    'tong_gia_von'            => $gv,
+                    'lai_gop'                 => $lg,
+                    'so_dong_co_gia_von'      => (int) $row->so_dong_co_gia_von,
+                    'so_dong_chua_co_gia_von' => $nullCount,
+                    'trang_thai_gia_von'      => !$hasCogs ? 'chưa có giá vốn' : ($nullCount > 0 ? "{$nullCount} dòng chưa có giá vốn" : 'Đầy đủ'),
+                ];
+            });
+
+        return response()->json([
+            'status' => 1,
+            'tu_ngay' => $tuNgay,
+            'den_ngay' => $denNgay,
+            'summary' => [
+                'tong_doanh_thu'            => $tongDoanhThuThucThu,
+                'doanh_thu_mon'             => (float) ($summaryRow->doanh_thu_mon ?? 0),
+                'doanh_thu_co_gia_von'      => $doanhThuCoGiaVon,
+                'doanh_thu_chua_co_gia_von' => (float) ($summaryRow->doanh_thu_chua_co_gia_von ?? 0),
+                'tong_gia_von'              => (int) ($summaryRow->so_dong_co_gia_von ?? 0) > 0 ? $tongGiaVon : null,
+                'lai_gop'                   => (int) ($summaryRow->so_dong_co_gia_von ?? 0) > 0 ? $laiGop : null,
+                'bien_lai_gop'              => $bienLaiGop,
+                'so_dong_co_gia_von'        => (int) ($summaryRow->so_dong_co_gia_von ?? 0),
+                'so_dong_chua_co_gia_von'   => (int) ($summaryRow->so_dong_chua_co_gia_von ?? 0),
+                'ghi_chu'                   => ((int) ($summaryRow->so_dong_chua_co_gia_von ?? 0)) > 0
+                    ? ((int) $summaryRow->so_dong_chua_co_gia_von) . ' dòng chưa có giá vốn (dữ liệu cũ hoặc chưa trừ BOM)'
+                    : 'Đầy đủ giá vốn',
+            ],
+            'by_day'     => $byDay,
+            'by_product' => $byProduct,
+        ]);
+    }
 }

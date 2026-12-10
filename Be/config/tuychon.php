@@ -2,9 +2,9 @@
 
 return [
     'sizes' => [
-        'S' => ['ma' => 'S', 'ten' => 'Size Nhỏ (S)', 'gia' => 0],
-        'M' => ['ma' => 'M', 'ten' => 'Size Vừa (M)', 'gia' => 5000],
-        'L' => ['ma' => 'L', 'ten' => 'Size Lớn (L)', 'gia' => 10000],
+        'S' => ['ma' => 'S', 'ten' => 'Size Nhỏ (S)', 'gia' => 0, 'he_so_dinh_luong' => 1.0],
+        'M' => ['ma' => 'M', 'ten' => 'Size Vừa (M)', 'gia' => 5000, 'he_so_dinh_luong' => 1.3],
+        'L' => ['ma' => 'L', 'ten' => 'Size Lớn (L)', 'gia' => 10000, 'he_so_dinh_luong' => 1.6],
     ],
     'da' => [
         '100%'  => ['ma' => '100%', 'ten' => '100% Đá (Bình thường)', 'gia' => 0],

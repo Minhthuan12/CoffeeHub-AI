@@ -16,5 +16,6 @@ class CongThucMon extends Model
         'don_vi',
         'id_san_pham',
         'id_nguyen_lieu',
+        'size',
     ];
 }

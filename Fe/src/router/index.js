@@ -131,6 +131,11 @@ const routes = [
     beforeEnter: checkLogin
   },
   {
+    path: "/admin/thong-ke/lai-gop",
+    component: () => import("../components/ThongKe/BaoCaoLaiGop/index.vue"),
+    beforeEnter: checkLogin
+  },
+  {
     path: "/admin/dashboard/default",
     component: () => import("../components/Admin/DashBoard/Default/index.vue"),
     beforeEnter: checkLogin

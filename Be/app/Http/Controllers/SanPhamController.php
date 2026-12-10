@@ -2,15 +2,25 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ChiTietPhanQuyen;
+use App\Models\CongThucMon;
 use App\Models\SanPham;
 use App\Http\Requests\ThemMoiSanPhamRequest;
 use App\Http\Requests\UpdateSanPhamRequest;
+use App\Services\BomDeductionService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class SanPhamController extends Controller
 {
     public function getData()
     {
+        $user = Auth::guard('sanctum')->user();
+        $canViewCogs = $user && (
+            (int) ($user->is_master ?? 0) === 1
+            || ChiTietPhanQuyen::where('id_quyen', $user->id_chuc_vu)->where('id_chuc_nang', 140)->exists()
+        );
+
         $data = SanPham::select(
             'san_phams.id',
             'san_phams.ten_san_pham',
@@ -25,8 +35,36 @@ class SanPhamController extends Controller
             'san_phams.id_danh_muc'
         )->get();
 
+        if ($canViewCogs) {
+            $sizesCfg = config('tuychon.sizes', []);
+            $productsWithRecipe = CongThucMon::distinct()->pluck('id_san_pham')->flip();
+
+            foreach ($data as $sp) {
+                if (!$productsWithRecipe->has($sp->id)) {
+                    $sp->cogs_by_size = null;
+                    continue;
+                }
+                $bySize = [];
+                foreach ($sizesCfg as $code => $cfg) {
+                    $giaVon = BomDeductionService::estimateCogs((int) $sp->id, (string) $code);
+                    $giaBanSize = (float) $sp->gia_ban + (float) ($cfg['gia'] ?? 0);
+                    $laiGop = round($giaBanSize - $giaVon, 2);
+                    $bienLai = $giaBanSize > 0 ? round(($laiGop / $giaBanSize) * 100, 1) : 0;
+                    $bySize[] = [
+                        'size'        => (string) $code,
+                        'gia_ban'     => $giaBanSize,
+                        'gia_von'     => $giaVon,
+                        'lai_gop'     => $laiGop,
+                        'phan_tram'   => $bienLai,
+                    ];
+                }
+                $sp->cogs_by_size = $bySize;
+            }
+        }
+
         return response()->json([
-            'data' => $data
+            'data'          => $data,
+            'can_view_cogs' => $canViewCogs,
         ]);
     }
 

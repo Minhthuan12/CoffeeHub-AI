@@ -18,6 +18,7 @@
                                         <th>Tên Sản Phẩm</th>
                                         <th>Danh Mục</th>
                                         <th>Giá Bán</th>
+                                        <th v-if="can_view_cogs">Giá Vốn &amp; % Lãi Gộp</th>
                                         <th>Kích Thước</th>
                                         <th>Hình Ảnh</th>
                                         <th>Mô Tả</th>
@@ -33,6 +34,15 @@
                                                     class="text-danger"> (đã xóa)</span></td>
                                             <td>{{ getTenDanhMuc(value.id_danh_muc) || value.ten_danh_muc }}</td>
                                             <td>{{ value.gia_ban }}</td>
+                                            <td v-if="can_view_cogs" class="text-start small" style="min-width:170px;">
+                                                <template v-if="value.cogs_by_size">
+                                                    <div v-for="c in value.cogs_by_size" :key="c.size" class="d-flex justify-content-between gap-2">
+                                                        <span><b>{{ c.size }}</b>: {{ Number(c.gia_von).toLocaleString('vi-VN') }}đ</span>
+                                                        <span :class="c.phan_tram >= 50 ? 'text-success fw-bold' : 'text-warning fw-bold'">{{ c.phan_tram }}%</span>
+                                                    </div>
+                                                </template>
+                                                <span v-else class="text-muted">Chưa có công thức</span>
+                                            </td>
                                             <td>{{ value.kich_thuoc }}</td>
                                             <td>
                                                 <img :src="value.hinh_anh" width="50" height="50"
@@ -218,6 +228,7 @@ export default {
         return {
             list_san_pham: [],
             list_danh_muc: [],
+            can_view_cogs: false,
             add_san_pham: {
                 ten_san_pham: '',
                 slug_san_pham: '',
@@ -268,6 +279,7 @@ export default {
                 })
                 .then((res) => {
                     this.list_san_pham = res.data.data;
+                    this.can_view_cogs = Boolean(res.data.can_view_cogs);
                 });
         },
         loadDanhMuc() {

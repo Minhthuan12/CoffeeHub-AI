@@ -25,8 +25,17 @@
                                 </select>
                             </div>
                             <div class="mb-2">
+                                <label>Áp Dụng Cho Size</label>
+                                <select v-model="add_cong_thuc.size" class="form-control mt-2">
+                                    <option value="ALL">ALL (Tất cả size - nhân hệ số theo size)</option>
+                                    <option value="S">Size S (Công thức riêng size S)</option>
+                                    <option value="M">Size M (Công thức riêng size M)</option>
+                                    <option value="L">Size L (Công thức riêng size L)</option>
+                                </select>
+                            </div>
+                            <div class="mb-2">
                                 <label>Số Lượng</label>
-                                <input v-model="add_cong_thuc.so_luong" type="number" class="form-control mt-2"
+                                <input v-model="add_cong_thuc.so_luong" type="number" step="any" class="form-control mt-2"
                                     placeholder="Nhập số lượng">
                             </div>
                             <div class="mb-2">
@@ -53,6 +62,7 @@
                                     <tr class="text-center">
                                         <th>STT</th>
                                         <th>Sản Phẩm</th>
+                                        <th>Size</th>
                                         <th>Nguyên Liệu</th>
                                         <th>Số Lượng</th>
                                         <th>Đơn Vị</th>
@@ -64,6 +74,11 @@
                                         <th class="align-middle">{{ index + 1 }}</th>
                                         <td class="align-middle">{{ value.ten_san_pham }}<span v-if="value.deleted_at"
                                                 class="text-danger"> (đã xóa)</span></td>
+                                        <td class="align-middle">
+                                            <span class="badge" :class="(value.size || 'ALL') === 'ALL' ? 'bg-secondary' : 'bg-info text-dark'">
+                                                {{ value.size || 'ALL' }}
+                                            </span>
+                                        </td>
                                         <td class="align-middle">{{ value.ten_nguyen_lieu }}</td>
                                         <td class="align-middle">{{ value.so_luong }}</td>
                                         <td class="align-middle">{{ value.don_vi }}</td>
@@ -111,8 +126,17 @@
                             </select>
                         </div>
                         <div class="mb-2">
+                            <label>Áp Dụng Cho Size</label>
+                            <select v-model="edit_cong_thuc.size" class="form-control mt-2">
+                                <option value="ALL">ALL</option>
+                                <option value="S">S</option>
+                                <option value="M">M</option>
+                                <option value="L">L</option>
+                            </select>
+                        </div>
+                        <div class="mb-2">
                             <label>Số Lượng</label>
-                            <input v-model="edit_cong_thuc.so_luong" type="number" class="form-control mt-2"
+                            <input v-model="edit_cong_thuc.so_luong" type="number" step="any" class="form-control mt-2"
                                 placeholder="Nhập số lượng">
                         </div>
                         <div class="mb-2">
@@ -167,6 +191,7 @@ export default {
             add_cong_thuc: {
                 id_san_pham: '',
                 id_nguyen_lieu: '',
+                size: 'ALL',
                 so_luong: '',
                 don_vi: ''
             },
@@ -239,6 +264,7 @@ export default {
                         this.add_cong_thuc = {
                             id_san_pham: '',
                             id_nguyen_lieu: '',
+                            size: 'ALL',
                             so_luong: '',
                             don_vi: ''
                         };

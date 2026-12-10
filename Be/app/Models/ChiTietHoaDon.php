@@ -17,6 +17,7 @@ class ChiTietHoaDon extends Model
         'id_chi_tiet_cha',
         'so_luong',
         'don_gia',
+        'gia_von',
         'ghi_chu',
         'tuy_chon',
         'tinh_trang',

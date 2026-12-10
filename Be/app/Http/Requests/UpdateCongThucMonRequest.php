@@ -23,11 +23,12 @@ class UpdateCongThucMonRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'id' => 'required|integer|exists:cong_thuc_mons,id',
-            'so_luong' => 'required|integer|min:1',
-            'don_vi' => 'required|string|max:255',
-            'id_san_pham' => 'required|integer|exists:san_phams,id',
+            'id'             => 'required|integer|exists:cong_thuc_mons,id',
+            'so_luong'       => 'required|numeric|min:0.0001',
+            'don_vi'         => 'required|string|max:255',
+            'id_san_pham'    => 'required|integer|exists:san_phams,id',
             'id_nguyen_lieu' => 'required|integer|exists:nguyen_lieus,id',
+            'size'           => 'nullable|string|in:ALL,S,M,L',
         ];
     }
 

@@ -346,6 +346,7 @@ Route::prefix('admin')->group(function () {
         Route::get('/kpi-dashboard', [ThongKeController::class, 'thongKeKpiDashboard'])->middleware('checkLogin:127');
         Route::post('/nguyen-lieu-da-xuat', [ThongKeController::class, 'nguyenLieuDaXuat'])->middleware('checkLogin:101');
         Route::post('/chi-tiet-xuat-kho-nguyen-lieu', [ThongKeController::class, 'chiTietXuatKhoNguyenLieu'])->middleware('checkLogin:101');
+        Route::get('/bao-cao-lai-gop', [ThongKeController::class, 'baoCaoLaiGop'])->middleware('checkLogin:140');
     });
 
     // Quản lý Phiên Ca & Giao Ca (UC30)

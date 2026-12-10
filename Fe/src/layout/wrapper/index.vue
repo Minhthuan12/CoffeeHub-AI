@@ -159,6 +159,7 @@
             <router-link class="sidebar-submenu-link" to="/admin/thong-ke/doanh-thu-theo-danh-muc" @click="closeOnMobile">Theo Danh Mục</router-link>
             <router-link class="sidebar-submenu-link" to="/admin/thong-ke/doanh-thu-theo-khu-vuc" @click="closeOnMobile">Theo Khu Vực</router-link>
             <router-link class="sidebar-submenu-link" to="/admin/thong-ke/doanh-thu-theo-ngay" @click="closeOnMobile">Theo Ngày</router-link>
+            <router-link class="sidebar-submenu-link" to="/admin/thong-ke/lai-gop" @click="closeOnMobile">Giá Vốn &amp; Lãi Gộp</router-link>
           </div>
         </div>
       </nav>
