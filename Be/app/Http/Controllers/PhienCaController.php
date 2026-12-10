@@ -181,12 +181,19 @@ class PhienCaController extends Controller
         $tongDoanhThu = $tongThuTienMat + $tongThuChuyenKhoan;
         $tienMatHeThong = $phienCa->tien_dau_ca + $tongThuTienMat;
 
-        // Lấy 10 hóa đơn mới nhất trong ca để preview
+        // Lấy 15 hóa đơn mới nhất trong ca + danh sách hóa đơn đang mở (tinh_trang = 0) để cảnh báo trước khi chốt ca
         $hoaDons = (clone $queryHoaDon)
             ->leftJoin('bans', 'hoa_dons.id_ban', '=', 'bans.id')
             ->select('hoa_dons.*', 'bans.ten_ban')
             ->orderBy('hoa_dons.id', 'desc')
             ->take(15)
+            ->get();
+
+        $openInvoices = (clone $queryHoaDon)
+            ->leftJoin('bans', 'hoa_dons.id_ban', '=', 'bans.id')
+            ->where('hoa_dons.tinh_trang', HoaDon::TRANG_THAI_CHUA_THANH_TOAN)
+            ->select('hoa_dons.id', 'hoa_dons.ma_hoa_don', 'hoa_dons.tong_tien', 'bans.ten_ban', 'hoa_dons.created_at')
+            ->orderBy('hoa_dons.id', 'asc')
             ->get();
 
         return response()->json([
@@ -201,6 +208,7 @@ class PhienCaController extends Controller
                 'so_luong_don_hang'     => $soLuongDonHang,
                 'so_luong_don_huy'      => $soLuongDonHuy,
                 'danh_sach_hoa_don'     => $hoaDons,
+                'open_invoices'         => $openInvoices,
             ],
         ]);
     }
@@ -253,6 +261,23 @@ class PhienCaController extends Controller
                   }
               });
         });
+
+        // Chặn chốt ca nếu còn hóa đơn chưa thanh toán (tinh_trang = 0) thuộc ca này
+        $openInvoices = (clone $queryHoaDon)
+            ->leftJoin('bans', 'hoa_dons.id_ban', '=', 'bans.id')
+            ->where('hoa_dons.tinh_trang', HoaDon::TRANG_THAI_CHUA_THANH_TOAN)
+            ->select('hoa_dons.id', 'hoa_dons.ma_hoa_don', 'hoa_dons.tong_tien', 'bans.ten_ban', 'hoa_dons.created_at')
+            ->orderBy('hoa_dons.id', 'asc')
+            ->get();
+
+        if ($openInvoices->isNotEmpty()) {
+            $codes = $openInvoices->pluck('ma_hoa_don')->implode(', ');
+            return response()->json([
+                'status'        => 0,
+                'message'       => 'Không thể chốt ca! Còn ' . $openInvoices->count() . ' hóa đơn chưa thanh toán: ' . $codes,
+                'open_invoices' => $openInvoices,
+            ], 422);
+        }
 
         $tongThuTienMat = (clone $queryHoaDon)
             ->where('tinh_trang', HoaDon::TRANG_THAI_DA_THANH_TOAN)

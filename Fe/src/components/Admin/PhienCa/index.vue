@@ -373,10 +373,25 @@
                             <label class="form-label fw-bold text-dark small">Ghi chú giải trình chênh lệch / Bàn giao ca</label>
                             <textarea v-model="formChotCa.ghi_chu" class="form-control rounded-3" rows="2" placeholder="Giải trình lý do tiền thừa/thiếu, tiền rách, bàn giao ca..."></textarea>
                         </div>
+
+                        <!-- CẢNH BÁO HÓA ĐƠN ĐANG MỞ (tinh_trang = 0) -->
+                        <div v-if="previewChotCa.open_invoices && previewChotCa.open_invoices.length > 0"
+                            class="alert alert-danger rounded-3 border-danger small mb-0">
+                            <div class="fw-bold mb-1">
+                                <i class="fa-solid fa-circle-exclamation me-1"></i>
+                                Không thể chốt ca: Còn {{ previewChotCa.open_invoices.length }} hóa đơn chưa thanh toán:
+                            </div>
+                            <ul class="mb-0 ps-3">
+                                <li v-for="inv in previewChotCa.open_invoices" :key="inv.id">
+                                    <b>{{ inv.ma_hoa_don }}</b> ({{ inv.ten_ban || 'Tại quầy' }}) — {{ formatVND(inv.tong_tien) }} đ
+                                </li>
+                            </ul>
+                        </div>
                     </div>
                     <div class="modal-footer border-0 p-3 pt-0">
                         <button type="button" class="btn btn-secondary rounded-3" data-bs-dismiss="modal">Đóng</button>
-                        <button type="button" @click="submitChotCa" class="btn btn-danger rounded-3 fw-bold px-4" :disabled="submitting">
+                        <button type="button" @click="submitChotCa" class="btn btn-danger rounded-3 fw-bold px-4"
+                            :disabled="submitting || (previewChotCa?.open_invoices?.length > 0)">
                             <i class="fa-solid fa-lock me-1"></i>Xác Nhận Chốt Ca & In Z-Report
                         </button>
                     </div>
@@ -658,6 +673,9 @@ export default {
                 }
             })
             .catch(err => {
+                if (err.response?.data?.open_invoices && this.previewChotCa) {
+                    this.previewChotCa.open_invoices = err.response.data.open_invoices;
+                }
                 this.$toast?.error(err.response?.data?.message || 'Lỗi khi chốt phiên ca');
             })
             .finally(() => {
