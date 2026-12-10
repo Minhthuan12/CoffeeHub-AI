@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\PhieuXuatKho;
 use App\Models\ChiTietPhieuXuatKho;
 use App\Models\NguyenLieu;
+use App\Services\ProductAvailabilityService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -192,6 +193,8 @@ class PhieuXuatKhoController extends Controller
         $phieuXuat->tinh_trang = 1;
         $phieuXuat->save();
 
+        ProductAvailabilityService::syncByIngredientIds($chiTiets->pluck('id_nguyen_lieu')->all());
+
         return response()->json([
             'status'  => 1,
             'message' => 'Đã chốt phiếu xuất kho thành công! Số lượng nguyên liệu đã được trừ khỏi kho.'
@@ -220,6 +223,8 @@ class PhieuXuatKhoController extends Controller
         $phieuXuat->tinh_trang = 0;
         $phieuXuat->save();
 
+        ProductAvailabilityService::syncByIngredientIds($chiTiets->pluck('id_nguyen_lieu')->all());
+
         return response()->json([
             'status'  => 1,
             'message' => 'Đã hủy chốt phiếu xuất! Số lượng nguyên liệu đã được cộng hoàn lại vào kho.'
@@ -239,17 +244,23 @@ class PhieuXuatKhoController extends Controller
             ]);
         }
 
+        $touchedIds = [];
         if ($item->tinh_trang == 1) {
             // Nếu đã chốt, hoàn lại tồn kho trước khi xóa
             $chiTiets = ChiTietPhieuXuatKho::where('id_phieu_xuat', $item->id)->get();
             foreach ($chiTiets as $ct) {
                 NguyenLieu::where('id', $ct->id_nguyen_lieu)
                     ->increment('so_luong_ton', $ct->so_luong);
+                $touchedIds[] = $ct->id_nguyen_lieu;
             }
         }
 
         ChiTietPhieuXuatKho::where('id_phieu_xuat', $item->id)->delete();
         $item->delete();
+
+        if (!empty($touchedIds)) {
+            ProductAvailabilityService::syncByIngredientIds($touchedIds);
+        }
 
         return response()->json([
             'status'  => 1,

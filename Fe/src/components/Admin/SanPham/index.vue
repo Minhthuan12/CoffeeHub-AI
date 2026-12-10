@@ -43,8 +43,12 @@
                                                 <button v-on:click="changeStatus(value)" :disabled="!!value.deleted_at"
                                                     v-if="value.tinh_trang == 1"
                                                     class="btn btn-success w-100 btn-sm">Hoạt Động</button>
-                                                <button v-on:click="changeStatus(value)" :disabled="!!value.deleted_at"
-                                                    v-else class="btn btn-secondary w-100 btn-sm">Tạm Tắt</button>
+                                                <template v-else>
+                                                    <button v-on:click="changeStatus(value)" :disabled="!!value.deleted_at"
+                                                        class="btn btn-secondary w-100 btn-sm">Tạm Tắt</button>
+                                                    <span v-if="Number(value.tu_dong_tam_tat) === 1"
+                                                        class="badge bg-danger mt-1 d-block">Hết nguyên liệu</span>
+                                                </template>
                                             </td>
                                             <td class="text-nowrap">
                                                 <template v-if="!value.deleted_at">

@@ -7,6 +7,7 @@ use App\Models\ChiTietPhanQuyen;
 use App\Models\KiemKe;
 use App\Models\LichSuTonKho;
 use App\Models\NguyenLieu;
+use App\Services\ProductAvailabilityService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -455,6 +456,7 @@ class KiemKeKhoController extends Controller
                 ]);
 
                 $adjustedCount++;
+                $touchedIds[] = $nl->id;
             }
 
             $kiemKe->update([
@@ -462,6 +464,10 @@ class KiemKeKhoController extends Controller
                 'nguoi_duyet_id' => $user->id,
                 'thoi_diem_duyet'=> $now,
             ]);
+
+            if (!empty($touchedIds ?? [])) {
+                ProductAvailabilityService::syncByIngredientIds($touchedIds);
+            }
 
             return ['error' => false, 'adjusted_count' => $adjustedCount];
         });

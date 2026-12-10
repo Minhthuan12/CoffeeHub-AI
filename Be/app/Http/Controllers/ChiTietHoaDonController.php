@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\ChiTietHoaDon;
 use App\Http\Requests\ThemMoiChiTietHoaDonRequest;
 use App\Models\HoaDon;
+use App\Models\SanPham;
+use App\Services\BomDeductionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -29,6 +31,14 @@ class ChiTietHoaDonController extends Controller
 
     public function store(ThemMoiChiTietHoaDonRequest $request)
     {
+        $sp = SanPham::find($request->id_san_pham);
+        if (!$sp || (int) $sp->tinh_trang !== SanPham::TRANG_THAI_HOAT_DONG) {
+            return response()->json([
+                'status'  => 0,
+                'message' => $sp ? "Món '{$sp->ten_san_pham}' hiện đã hết nguyên liệu hoặc đang tạm tắt!" : 'Sản phẩm không tồn tại!'
+            ], 422);
+        }
+
         ChiTietHoaDon::create([
             'id_chi_tiet_cha' => $request->id_chi_tiet_cha,
             'so_luong' => $request->so_luong,
@@ -191,6 +201,14 @@ class ChiTietHoaDonController extends Controller
 
     public function themMon(Request $request)
     {
+        $sp = SanPham::find($request->id_san_pham);
+        if (!$sp || (int) $sp->tinh_trang !== SanPham::TRANG_THAI_HOAT_DONG) {
+            return response()->json([
+                'status'  => 0,
+                'message' => $sp ? "Món '{$sp->ten_san_pham}' hiện đã hết nguyên liệu hoặc đang tạm tắt!" : 'Sản phẩm không tồn tại!'
+            ], 422);
+        }
+
         $check = HoaDon::where('id_ban', $request->id_hd)
             ->where('tinh_trang', 0)
             ->first();
@@ -273,24 +291,8 @@ class ChiTietHoaDonController extends Controller
             $row->tinh_trang = 2;
             $row->save();
 
-            // Tự động trừ kho nguyên liệu theo định lượng BOM (Bill of Materials)
-            $deductions = [];
-            $recipes = \App\Models\CongThucMon::where('id_san_pham', $row->id_san_pham)->get();
-            foreach ($recipes as $rcp) {
-                $nl = \App\Models\NguyenLieu::find($rcp->id_nguyen_lieu);
-                if ($nl) {
-                    $usedAmount = (float)$rcp->so_luong * (int)$row->so_luong;
-                    $nl->so_luong_ton = max(0, (float)$nl->so_luong_ton - $usedAmount);
-                    $nl->save();
-                    $deductions[] = [
-                        'ten_nguyen_lieu' => $nl->ten_nguyen_lieu,
-                        'so_luong_tru'    => $usedAmount,
-                        'ton_hien_tai'    => $nl->so_luong_ton,
-                        'don_vi'          => $rcp->don_vi ?: $nl->don_vi_tinh,
-                        'canh_bao'        => $nl->so_luong_ton <= $nl->muc_canh_bao
-                    ];
-                }
-            }
+            // Tự động trừ kho nguyên liệu theo định lượng BOM + tự tắt món hết nguyên liệu
+            $deductions = BomDeductionService::deductForOrderItem($row);
 
             return response()->json([
                 'status'     => 1,

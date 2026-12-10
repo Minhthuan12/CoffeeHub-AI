@@ -21,6 +21,7 @@ class SanPhamController extends Controller
             'san_phams.gia_ban',
             'san_phams.hinh_anh',
             'san_phams.tinh_trang',
+            'san_phams.tu_dong_tam_tat',
             'san_phams.id_danh_muc'
         )->get();
 
@@ -97,6 +98,7 @@ class SanPhamController extends Controller
             'gia_ban' => $request->gia_ban,
             'hinh_anh' => $request->hinh_anh,
             'tinh_trang' => $request->tinh_trang,
+            'tu_dong_tam_tat' => 0,
             'id_danh_muc' => $request->id_danh_muc,
         ]);
 
@@ -111,6 +113,7 @@ class SanPhamController extends Controller
         $sanPham = SanPham::find($request->id);
         if ($sanPham) {
             $sanPham->tinh_trang = $sanPham->tinh_trang == 1 ? 0 : 1;
+            $sanPham->tu_dong_tam_tat = 0;
             $sanPham->save();
             return response()->json([
                 'status' => 1,

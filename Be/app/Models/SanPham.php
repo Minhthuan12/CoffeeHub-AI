@@ -23,6 +23,7 @@ class SanPham extends Model
         'gia_ban',
         'hinh_anh',
         'tinh_trang',
+        'tu_dong_tam_tat',
         'id_danh_muc',
     ];
 }

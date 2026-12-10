@@ -8,6 +8,7 @@ use App\Models\NguyenLieu;
 use App\Models\NhaCungCap;
 use App\Http\Requests\ThemMoiPhieuNhapKhoRequest;
 use App\Http\Requests\UpdatePhieuNhapKhoRequest;
+use App\Services\ProductAvailabilityService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -139,6 +140,8 @@ class PhieuNhapKhoController extends Controller
         $phieuNhap->tinh_trang = 1;
         $phieuNhap->save();
 
+        ProductAvailabilityService::syncByIngredientIds($chiTiets->pluck('id_nguyen_lieu')->all());
+
         return response()->json([
             'status'  => 1,
             'message' => 'Đã chốt phiếu nhập kho thành công! Số lượng nguyên liệu đã được cộng vào kho.'
@@ -166,6 +169,8 @@ class PhieuNhapKhoController extends Controller
         $phieuNhap->tinh_trang = 0; // Chuyển lại về Phiếu Nháp
         $phieuNhap->save();
 
+        ProductAvailabilityService::syncByIngredientIds($chiTiets->pluck('id_nguyen_lieu')->all());
+
         return response()->json([
             'status'  => 1,
             'message' => 'Đã hủy chốt phiếu nhập kho! Đã trừ lại số lượng tồn kho.'
@@ -176,16 +181,21 @@ class PhieuNhapKhoController extends Controller
     {
         $item = PhieuNhapKho::find($request->id);
         if ($item) {
+            $touchedIds = [];
             if ($item->tinh_trang == 1) {
                 // Nếu phiếu đã chốt, tự động trừ lại tồn kho trước khi xóa
                 $chiTiets = ChiTietPhieuNhap::where('id_phieu_nhap', $item->id)->get();
                 foreach ($chiTiets as $ct) {
                     NguyenLieu::where('id', $ct->id_nguyen_lieu)
                         ->decrement('so_luong_ton', $ct->so_luong);
+                    $touchedIds[] = $ct->id_nguyen_lieu;
                 }
             }
             ChiTietPhieuNhap::where('id_phieu_nhap', $item->id)->delete();
             $item->delete();
+            if (!empty($touchedIds)) {
+                ProductAvailabilityService::syncByIngredientIds($touchedIds);
+            }
             return response()->json([
                 'status'  => 1,
                 'message' => 'Xóa phiếu nhập kho thành công!'
