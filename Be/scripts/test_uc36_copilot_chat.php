@@ -184,6 +184,20 @@ try {
         '5. Throttle giới hạn 10 request/phút -> lần 11 trả 429 tiếng Việt',
         "allTenOk=" . ($allTenOk ? 'true' : 'false') . " http11={$cEleven} msg=" . ($dEleven['message'] ?? '')
     );
+
+    // 6. Barista BE filter: chỉ giữ ID món tinh_trang = 1, loại bỏ ID ngoài menu hoặc món tắt
+    $baristaSvc = app(\App\Services\AiBaristaService::class);
+    $activeSp   = \App\Models\SanPham::where('tinh_trang', 1)->first();
+    $inactiveSp = \App\Models\SanPham::where('tinh_trang', 0)->first();
+    $fakeActiveList = \App\Models\SanPham::where('tinh_trang', 1)->get();
+    $filtered = $baristaSvc->filterActiveRecommendations(
+        [9999999, $inactiveSp ? $inactiveSp->id : 9999998, $activeSp->id, $activeSp->id],
+        $fakeActiveList
+    );
+    check(
+        $filtered->count() === 1 && (int) $filtered->first()->id === (int) $activeSp->id,
+        '6. AI Barista filter loại bỏ ID ngoài menu/tinh_trang=0 và giữ đúng giá DB'
+    );
 } finally {
     RateLimiter::clear('ai-copilot:' . $keToanTemp->id);
     RateLimiter::clear('ai-copilot:' . $truongCaTemp->id);

@@ -49,13 +49,35 @@ class AiBaristaService
     }
 
     /**
-     * Lấy các món đang hoạt động và còn nguyên liệu
+     * Lấy các món đang bán (tinh_trang = 1) và còn nguyên liệu
      */
     protected function getAvailableProducts()
     {
-        return SanPham::where('tinh_trang', 1)
-            ->select('id', 'ten_san_pham', 'gia_ban', 'kich_thuoc', 'mo_ta', 'hinh_anh', 'id_danh_muc')
+        return SanPham::where('tinh_trang', SanPham::TRANG_THAI_HOAT_DONG)
+            ->select('id', 'ten_san_pham', 'gia_ban', 'kich_thuoc', 'mo_ta', 'hinh_anh', 'id_danh_muc', 'tinh_trang')
             ->get();
+    }
+
+    /**
+     * Lọc cứng ở BE: chỉ giữ các ID thực sự nằm trong danh sách món đang bán (tinh_trang = 1),
+     * đảm bảo trả về đúng tên và giá DB, loại bỏ hoàn toàn ID ngoài menu hoặc món đã tắt.
+     */
+    public function filterActiveRecommendations(array $recommendedIds, $activeProducts)
+    {
+        $cleanIds = array_values(array_unique(array_filter(array_map('intval', $recommendedIds), fn ($id) => $id > 0)));
+        if (empty($cleanIds)) {
+            return collect();
+        }
+
+        $activeById = $activeProducts
+            ->filter(fn ($p) => (int) ($p->tinh_trang ?? 1) === SanPham::TRANG_THAI_HOAT_DONG)
+            ->keyBy('id');
+
+        return collect($cleanIds)
+            ->map(fn ($id) => $activeById->get($id))
+            ->filter()
+            ->take(3)
+            ->values();
     }
 
     /**
@@ -66,11 +88,11 @@ class AiBaristaService
         $menuList = [];
         foreach ($products as $p) {
             $menuList[] = sprintf(
-                "ID: %d | Tên: %s (%s) | Giá: %s đ | Mô tả: %s",
+                "ID: %d | Tên: %s (%s) | Giá chuẩn: %s đ | Mô tả: %s",
                 $p->id,
                 $p->ten_san_pham,
                 $p->kich_thuoc,
-                number_format($p->gia_ban, 0, ',', '.'),
+                number_format((float) $p->gia_ban, 0, ',', '.'),
                 $p->mo_ta ?? 'Thức uống đặc trưng CoffeeHub'
             );
         }
@@ -79,9 +101,9 @@ class AiBaristaService
         $systemPrompt = "Bạn là Trợ lý AI Barista độc quyền của quán CoffeeHub.
 Tính cách: Chu đáo, am hiểu sâu sắc về cà phê & trà, tư vấn lịch thiệp, tạo cảm giác thư giãn cho khách.
 QUY TẮC BẮT BUỘC:
-1. CHỈ ĐƯỢC GỢI Ý các món có trong Danh mục thực đơn CoffeeHub dưới đây. Tuyệt đối không gợi ý món ngoài menu.
-2. Trả lời bằng tiếng Việt tự nhiên, thân thiện.
-3. Gợi ý từ 1 đến 2 món phù hợp nhất với khẩu vị/tâm trạng của khách. Kèm theo gợi ý combo hoặc topping (ví dụ thêm trân châu, kem muối, hoặc bánh ngọt) để upsell tinh tế.
+1. CHỈ ĐƯỢC GỢI Ý các món ĐANG BÁN có trong Danh mục thực đơn CoffeeHub dưới đây. Tuyệt đối KHÔNG gợi ý món ngoài menu, không tự bịa tên món mới hay tự sửa giá gốc.
+2. Nếu nhắc tới giá tiền, phải dùng đúng Giá chuẩn trong danh sách bên dưới.
+3. Trả lời bằng tiếng Việt tự nhiên, thân thiện, gợi ý 1 đến 2 món phù hợp nhất kèm gợi ý topping/upsell hợp lý.
 4. Cuối câu trả lời, trả về một khối JSON theo định dạng chuẩn:
 ```json
 {
@@ -90,7 +112,7 @@ QUY TẮC BẮT BUỘC:
 }
 ```
 
-DANH MỤC THỰC ĐƠN HIỆN CÓ CỦA COFFEEHUB:
+DANH MỤC THỰC ĐƠN ĐANG BÁN (tinh_trang = 1) CỦA COFFEEHUB:
 {$menuContext}
 ";
 
@@ -115,13 +137,13 @@ DANH MỤC THỰC ĐƠN HIỆN CÓ CỦA COFFEEHUB:
 
         if (preg_match('/```json\s*(\{.*?\})\s*```/s', $rawText, $matches)) {
             $jsonContent = json_decode($matches[1], true);
-            if (!empty($jsonContent['recommended_ids'])) {
+            if (!empty($jsonContent['recommended_ids']) && is_array($jsonContent['recommended_ids'])) {
                 $recommendedIds = $jsonContent['recommended_ids'];
             }
             $cleanReply = trim(str_replace($matches[0], '', $rawText));
         }
 
-        $recProducts = $products->whereIn('id', $recommendedIds)->values();
+        $recProducts = $this->filterActiveRecommendations($recommendedIds, $products);
 
         return [
             'reason' => null,
