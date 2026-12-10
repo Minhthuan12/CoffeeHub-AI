@@ -32,11 +32,13 @@ Thumbs.db
 *.ppt
 *.pdf
 
-# Backups, SQL dumps & temporary scripts
+# Backups, SQL dumps & temporary scripts (chỉ khớp file nháp ở gốc Be/)
 backup/
 *.sql
 output.txt
-inspect_*.php
-check_*.php
-verify_*.php
-audit_*.php
+/Be/output.txt
+/Be/inspect_*.php
+/Be/check_*.php
+/Be/verify_*.php
+/Be/audit_*.php
+/Be/dump_*.php

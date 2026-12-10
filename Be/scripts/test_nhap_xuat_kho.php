@@ -59,6 +59,12 @@ echo "[3] Nguyên liệu test: " . $nl->ten_nguyen_lieu . " | Tồn ban đầu: 
 $nhapController = new PhieuNhapKhoController();
 $xuatController = new PhieuXuatKhoController();
 
+// Snapshot để dọn sạch DB sau khi chạy script
+$origStockSnapshot = (float) $nl->so_luong_ton;
+$createdPnId = null;
+$createdPxId = null;
+
+try {
 // 4. Test Tạo Phiếu Nhập Kho (Lưu nháp, tình trạng = 0)
 $reqTaoNhap = Request::create('/api/admin/phieu-nhap-kho/store', 'POST', [
     'id_nha_cung_cap' => $ncc->id,
@@ -76,11 +82,12 @@ $dataTaoNhap = json_decode($resTaoNhap->getContent(), true);
 echo "[4] Tạo phiếu nhập: " . $dataTaoNhap['message'] . " | Mã phiếu: " . $dataTaoNhap['data']['ma_phieu_nhap'] . "\n";
 assert($dataTaoNhap['status'] === 1, "Tạo phiếu nhập phải thành công");
 $phieuNhapId = $dataTaoNhap['data']['id'];
+$createdPnId = $phieuNhapId;
 
 // Kiểm tra tồn kho trước khi chốt -> vẫn giữ nguyên
 $nl->refresh();
 echo "    -> Tồn kho trước chốt: " . $nl->so_luong_ton . " (Kỳ vọng: " . $initialStock . ")\n";
-assert((float)$nl->so_luong_ton === $initialStock, "Tồn kho chưa được tăng khi ở trạng thái nháp");
+assert(abs((float)$nl->so_luong_ton - $initialStock) < 0.0005, "Tồn kho chưa được tăng khi ở trạng thái nháp");
 
 // 5. Test Chốt Phiếu Nhập -> Tồn kho tăng
 $reqChotNhap = Request::create('/api/admin/phieu-nhap-kho/chot-phieu', 'POST', [
@@ -94,7 +101,7 @@ assert($dataChotNhap['status'] === 1, "Chốt phiếu nhập phải thành công
 $nl->refresh();
 $expectedStockAfterNhap = $initialStock + 20.0;
 echo "    -> Tồn kho sau chốt nhập: " . $nl->so_luong_ton . " (Kỳ vọng: " . $expectedStockAfterNhap . ")\n";
-assert((float)$nl->so_luong_ton === $expectedStockAfterNhap, "Tồn kho phải tăng đúng 20 đơn vị");
+assert(abs((float)$nl->so_luong_ton - $expectedStockAfterNhap) < 0.0005, "Tồn kho phải tăng đúng 20 đơn vị");
 
 // 6. Test Tạo Phiếu Xuất Kho Thủ Công (Lưu nháp)
 $reqTaoXuat = Request::create('/api/admin/phieu-xuat-kho/store', 'POST', [
@@ -113,10 +120,11 @@ $dataTaoXuat = json_decode($resTaoXuat->getContent(), true);
 echo "[6] Tạo phiếu xuất: " . $dataTaoXuat['message'] . " | Mã phiếu: " . $dataTaoXuat['data']['ma_phieu_xuat'] . "\n";
 assert($dataTaoXuat['status'] === 1, "Tạo phiếu xuất phải thành công");
 $phieuXuatId = $dataTaoXuat['data']['id'];
+$createdPxId = $phieuXuatId;
 
 // Kiểm tra tồn kho trước chốt xuất -> vẫn giữ nguyên
 $nl->refresh();
-assert((float)$nl->so_luong_ton === $expectedStockAfterNhap, "Tồn kho chưa được giảm khi phiếu xuất ở trạng thái nháp");
+assert(abs((float)$nl->so_luong_ton - $expectedStockAfterNhap) < 0.0005, "Tồn kho chưa được giảm khi phiếu xuất ở trạng thái nháp");
 
 // 7. Test kiểm tra vượt quá tồn kho
 // Thêm 1 chi tiết số lượng siêu lớn (999999) rồi thử chốt
@@ -145,7 +153,7 @@ assert($dataChotHopLe['status'] === 1, "Chốt xuất hợp lệ phải thành c
 $nl->refresh();
 $expectedStockAfterXuat = $expectedStockAfterNhap - 8.0;
 echo "    -> Tồn kho sau chốt xuất: " . $nl->so_luong_ton . " (Kỳ vọng: " . $expectedStockAfterXuat . ")\n";
-assert((float)$nl->so_luong_ton === $expectedStockAfterXuat, "Tồn kho phải giảm đúng 8 đơn vị");
+assert(abs((float)$nl->so_luong_ton - $expectedStockAfterXuat) < 0.0005, "Tồn kho phải giảm đúng 8 đơn vị");
 
 // 9. Test Hủy chốt phiếu xuất -> Hoàn lại tồn kho
 $reqHuyChot = Request::create('/api/admin/phieu-xuat-kho/huy-chot-phieu', 'POST', ['id' => $phieuXuatId]);
@@ -156,7 +164,7 @@ assert($dataHuyChot['status'] === 1, "Hủy chốt phiếu xuất phải thành 
 
 $nl->refresh();
 echo "    -> Tồn kho sau hủy chốt: " . $nl->so_luong_ton . " (Kỳ vọng hoàn lại: " . $expectedStockAfterNhap . ")\n";
-assert((float)$nl->so_luong_ton === $expectedStockAfterNhap, "Tồn kho phải được hoàn lại đúng sau khi hủy chốt");
+assert(abs((float)$nl->so_luong_ton - $expectedStockAfterNhap) < 0.0005, "Tồn kho phải được hoàn lại đúng sau khi hủy chốt");
 
 // 10. Chốt lại phiếu xuất để kiểm tra lọc lịch sử theo ngày
 $xuatController->chotPhieu($reqChotOver);
@@ -182,3 +190,14 @@ echo "[11] Lọc phiếu xuất hôm nay ($today): Có " . count($dataLocXuat['d
 assert(count($dataLocXuat['data']) >= 1, "Phải tìm thấy ít nhất 1 phiếu xuất hôm nay");
 
 echo "=== TẤT CẢ 11/11 BƯỚC TEST NGHIỆP VỤ NHẬP / XUẤT KHO PASSED 100% ===\n";
+} finally {
+    if ($createdPxId) {
+        \Illuminate\Support\Facades\DB::table('chi_tiet_phieu_xuat_khos')->where('id_phieu_xuat', $createdPxId)->delete();
+        \Illuminate\Support\Facades\DB::table('phieu_xuat_khos')->where('id', $createdPxId)->delete();
+    }
+    if ($createdPnId) {
+        \Illuminate\Support\Facades\DB::table('chi_tiet_phieu_nhaps')->where('id_phieu_nhap', $createdPnId)->delete();
+        \Illuminate\Support\Facades\DB::table('phieu_nhap_khos')->where('id', $createdPnId)->delete();
+    }
+    NguyenLieu::where('id', $nl->id)->update(['so_luong_ton' => $origStockSnapshot]);
+}

@@ -69,8 +69,9 @@ $loginNv = function (string $email, string $pw) use ($baseUrl) {
 };
 
 $ts = time();
-$phaCheRoleId  = ChucVu::where('slug_chuc_vu', 'pha-che')->value('id');
+$phaCheRoleId   = ChucVu::where('slug_chuc_vu', 'pha-che')->value('id');
 $truongCaRoleId = ChucVu::where('slug_chuc_vu', 'truong-ca')->value('id');
+$keToanRoleId   = ChucVu::where('slug_chuc_vu', 'ke-toan')->value('id');
 
 $phaCheTemp = NhanVien::create([
     'ho_va_ten'     => 'M3 Pha Che',
@@ -90,6 +91,15 @@ $truongCaTemp = NhanVien::create([
     'id_chuc_vu'    => $truongCaRoleId,
 ]);
 
+$keToanTemp = NhanVien::create([
+    'ho_va_ten'     => 'M3 Ke Toan',
+    'email'         => "m3_kt_{$ts}@coffeehub.local",
+    'password'      => Hash::make('StrongPass1'),
+    'so_dien_thoai' => '0985000333',
+    'tinh_trang'    => 1,
+    'id_chuc_vu'    => $keToanRoleId,
+]);
+
 $custEmail = "m3_cust_{$ts}@coffeehub.local";
 [$cReg, $dReg] = httpReq('POST', $baseUrl . '/khach-hang/dang-ky', [
     'ho_va_ten'     => 'Khach M3 Test',
@@ -103,10 +113,11 @@ $tokenThuNgan  = $loginNv('thungan@gmail.com', '123456');
 $tokenThuKho   = $loginNv('thukho@gmail.com', '123456');
 $tokenPhaChe   = $loginNv($phaCheTemp->email, 'StrongPass1');
 $tokenTruongCa = $loginNv($truongCaTemp->email, 'StrongPass1');
+$tokenKeToan   = $loginNv($keToanTemp->email, 'StrongPass1');
 
 check(
-    (bool) $tokenKhach && (bool) $tokenThuNgan && (bool) $tokenThuKho && (bool) $tokenPhaChe && (bool) $tokenTruongCa,
-    '0. Login khách hàng và 4 vai trò nhân viên non-master OK'
+    (bool) $tokenKhach && (bool) $tokenThuNgan && (bool) $tokenThuKho && (bool) $tokenPhaChe && (bool) $tokenTruongCa && (bool) $tokenKeToan,
+    '0. Login khách hàng và 5 vai trò nhân viên non-master OK'
 );
 
 $banA = Ban::where('tinh_trang', 1)->first();
@@ -194,6 +205,16 @@ try {
     [$cPcQueue, $dPcQueue] = httpReq('GET', $baseUrl . '/kds/queue', null, $tokenPhaChe);
     check($cPcQueue === 200 && ($dPcQueue['status'] ?? 0) === 1, '4c. Pha chế gọi GET /kds/queue thành công');
 
+    // 4d. Kế toán: được xem /pos/orders/pending nhưng bị chặn approve/reject đơn QR (R4)
+    [$cKtPending, $dKtPending] = httpReq('GET', $baseUrl . '/pos/orders/pending', null, $tokenKeToan);
+    check($cKtPending === 200 && ($dKtPending['status'] ?? 0) === 1, '4d. Kế toán xem được GET /pos/orders/pending');
+
+    [$cKtApprove, $dKtApprove] = httpReq('POST', $baseUrl . "/pos/orders/{$hdPending->id}/approve", [], $tokenKeToan);
+    check(isDenied($cKtApprove, $dKtApprove), '4e. Kế toán bị chặn POST /pos/orders/{id}/approve (mã 90)');
+
+    [$cKtReject, $dKtReject] = httpReq('POST', $baseUrl . "/pos/orders/{$hdReject->id}/reject", ['ly_do' => 'Test'], $tokenKeToan);
+    check(isDenied($cKtReject, $dKtReject), '4f. Kế toán bị chặn POST /pos/orders/{id}/reject (mã 90)');
+
     // 5. Thu ngân: POS pending/approve/reject được phép; KDS & AI bị chặn
     [$cTnQueue, $dTnQueue] = httpReq('GET', $baseUrl . '/kds/queue', null, $tokenThuNgan);
     check(isDenied($cTnQueue, $dTnQueue), '5a. Thu ngân bị chặn GET /kds/queue');
@@ -246,7 +267,7 @@ try {
     ChiTietHoaDon::whereIn('id_hoa_don', $createdHdIds)->delete();
     HoaDon::whereIn('id', $createdHdIds)->forceDelete();
     KhachHang::where('email', $custEmail)->forceDelete();
-    foreach ([$phaCheTemp, $truongCaTemp] as $nv) {
+    foreach ([$phaCheTemp, $truongCaTemp, $keToanTemp] as $nv) {
         $nv->tokens()->delete();
         $nv->forceDelete();
     }

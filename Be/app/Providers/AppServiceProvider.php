@@ -36,5 +36,19 @@ class AppServiceProvider extends ServiceProvider
                     ], 429);
                 });
         });
+
+        // Giới hạn tần suất đối soát giao dịch VietQR từ POS Màn hình 2 (R2)
+        RateLimiter::for('vietqr-sync', function (Request $request) {
+            $key = Auth::guard('sanctum')->id() ?: $request->ip();
+
+            return Limit::perMinute(10)
+                ->by('vietqr-sync:' . $key)
+                ->response(function () {
+                    return response()->json([
+                        'status'  => 0,
+                        'message' => 'Đối soát giao dịch quá nhanh, vui lòng đợi vài giây.',
+                    ], 429);
+                });
+        });
     }
 }

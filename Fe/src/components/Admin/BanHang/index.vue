@@ -457,6 +457,15 @@
                                 <span class="live-dot"></span>
                                 REALTIME
                             </span>
+                            <span
+                                v-if="vietqrSyncStatus === 'error'"
+                                class="badge bg-danger-subtle text-danger border d-inline-flex align-items-center gap-1"
+                                style="font-size: 11px;"
+                                title="Không thể kết nối API ngân hàng khi đối soát VietQR"
+                            >
+                                <span class="rounded-circle bg-danger d-inline-block" style="width: 7px; height: 7px;"></span>
+                                Đối soát: lỗi kết nối
+                            </span>
                         </div>
                         <span class="text-muted smaller">
                             Pay-First Mode • Tự động nhận diện thanh toán • Đồng bộ trực tiếp quầy pha chế Barista KDS
@@ -1310,6 +1319,9 @@ export default {
             previousPendingCount: 0,
             soundEnabled: true,
             qrPollingTimer: null,
+            vietqrSyncTimer: null,
+            vietqrSyncInFlight: false,
+            vietqrSyncStatus: 'idle',
             selectedQrOrder: null,
             selectedRejectOrder: null,
             rejectReason: 'Hết nguyên liệu pha chế',
@@ -1404,6 +1416,11 @@ export default {
         this.qrPollingTimer = setInterval(() => {
             this.fetchPendingQrOrders();
         }, 3000);
+
+        // Tự đối soát VietQR mỗi 15 giây CHỈ khi đang có đơn VietQR chờ (R2)
+        this.vietqrSyncTimer = setInterval(() => {
+            this.autoSyncVietQrTransactions();
+        }, 15000);
     },
     beforeUnmount() {
         if (this.syncChannel) {
@@ -1417,6 +1434,9 @@ export default {
         }
         if (this.qrPollingTimer) {
             clearInterval(this.qrPollingTimer);
+        }
+        if (this.vietqrSyncTimer) {
+            clearInterval(this.vietqrSyncTimer);
         }
     },
     computed: {
@@ -2197,20 +2217,65 @@ export default {
             return (item.tuy_chon && (text.startsWith('Size ') || text.startsWith('+ ') || text.includes(' • ')));
         },
 
-        handleManualRefresh() {
-            this.isManualRefreshing = true;
+        syncVietQrTransactions(callbackAfter) {
+            if (this.vietqrSyncInFlight) {
+                if (callbackAfter) callbackAfter();
+                return;
+            }
+            this.vietqrSyncInFlight = true;
             axios.get('http://127.0.0.1:8000/api/lay-giao-dich', {
                 headers: {
                     'Authorization': `Bearer ${localStorage.getItem('xs')}`
                 }
             })
-            .catch(() => {})
+            .then((res) => {
+                if (res.data && (res.data.status || res.data.success)) {
+                    this.vietqrSyncStatus = 'ok';
+                } else {
+                    this.vietqrSyncStatus = 'error';
+                }
+            })
+            .catch(() => {
+                // Không văng lỗi UI; chỉ bật chấm trạng thái lỗi kết nối
+                this.vietqrSyncStatus = 'error';
+            })
             .finally(() => {
+                this.vietqrSyncInFlight = false;
+                this.fetchPendingQrOrders();
+                if (callbackAfter) callbackAfter();
+            });
+        },
+
+        autoSyncVietQrTransactions() {
+            const hasPendingVietQr = (this.pendingQrOrders || []).some(
+                (o) => Number(o.yeu_cau_tien_mat) !== 1 && !o.is_vietqr_paid
+            );
+            if (!hasPendingVietQr) {
+                if (this.vietqrSyncStatus !== 'idle') {
+                    this.vietqrSyncStatus = 'idle';
+                }
+                return;
+            }
+            this.syncVietQrTransactions();
+        },
+
+        handleManualRefresh() {
+            this.isManualRefreshing = true;
+            const hasPendingVietQr = (this.pendingQrOrders || []).some(
+                (o) => Number(o.yeu_cau_tien_mat) !== 1
+            );
+            if (hasPendingVietQr) {
+                this.syncVietQrTransactions(() => {
+                    setTimeout(() => {
+                        this.isManualRefreshing = false;
+                    }, 600);
+                });
+            } else {
                 this.fetchPendingQrOrders();
                 setTimeout(() => {
                     this.isManualRefreshing = false;
                 }, 600);
-            });
+            }
         },
 
         formatTimeAgo(timeStr) {

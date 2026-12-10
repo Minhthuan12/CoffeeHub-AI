@@ -45,7 +45,7 @@ Route::get('/admin/chuc-vu/public-active', [ChucVuController::class, 'getDataAct
 Route::get('/check-login', [NhanVienController::class, 'checkLogin']);
 Route::post('/quen-mat-khau', [NhanVienController::class, 'quenMatKhau']);
 Route::post('/dat-mat-khau-moi', [NhanVienController::class, 'datMatKhauMoi']);
-Route::get('/lay-giao-dich', [GiaoDichController::class, 'getData'])->middleware('checkLogin:96,122');
+Route::get('/lay-giao-dich', [GiaoDichController::class, 'getData'])->middleware(['checkLogin:96,122', 'throttle:vietqr-sync']);
 
 // ==========================================
 // TÀI KHOẢN KHÁCH HÀNG THÀNH VIÊN (UC01, UC02, UC03, UC04, UC05)
@@ -78,8 +78,8 @@ Route::post('/orders/qr-create', [OrderApiController::class, 'createQrOrder']);
 Route::get('/orders/{id}/status', [OrderApiController::class, 'getOrderStatus']);
 Route::post('/voucher/check', [VoucherController::class, 'kiemTraVoucherPublic']);
 Route::get('/pos/orders/pending', [OrderApiController::class, 'getPendingQrOrders'])->middleware('checkLogin:122,97');
-Route::post('/pos/orders/{id}/approve', [OrderApiController::class, 'approveOrderPayment'])->middleware('checkLogin:122,97');
-Route::post('/pos/orders/{id}/reject', [OrderApiController::class, 'rejectOrder'])->middleware('checkLogin:90,122');
+Route::post('/pos/orders/{id}/approve', [OrderApiController::class, 'approveOrderPayment'])->middleware('checkLogin:90');
+Route::post('/pos/orders/{id}/reject', [OrderApiController::class, 'rejectOrder'])->middleware('checkLogin:90');
 
 // Quầy Barista (KDS Realtime) & Kho Định lượng (BOM)
 Route::get('/kds/queue', [OrderApiController::class, 'getKdsQueue'])->middleware('checkLogin:114');
