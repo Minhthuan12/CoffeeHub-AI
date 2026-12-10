@@ -220,7 +220,7 @@ DANH MỤC THỰC ĐƠN HIỆN CÓ CỦA COFFEEHUB:
         $startDate = Carbon::now()->subDays(14)->startOfDay();
 
         $sales = ChiTietHoaDon::join('hoa_dons', 'chi_tiet_hoa_dons.id_hoa_don', '=', 'hoa_dons.id')
-            ->where('hoa_dons.tinh_trang', '>=', 2) // Đơn đã thanh toán
+            ->where('hoa_dons.tinh_trang', HoaDon::TRANG_THAI_DA_THANH_TOAN) // 1: Đơn đã thanh toán
             ->where('hoa_dons.created_at', '>=', $startDate)
             ->select('chi_tiet_hoa_dons.id_san_pham', \DB::raw('SUM(chi_tiet_hoa_dons.so_luong) as tong_ban'))
             ->groupBy('chi_tiet_hoa_dons.id_san_pham')

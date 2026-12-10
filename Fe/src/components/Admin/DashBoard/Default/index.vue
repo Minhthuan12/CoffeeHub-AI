@@ -372,9 +372,14 @@
                                     </td>
                                     <td class="fw-bold text-emerald-600">{{ formatVND(value.tong_tien) }}</td>
                                     <td class="text-center">
-                                        <span class="badge rounded-pill px-2.5 py-1 text-xs" :class="value.tinh_trang >= 1 ? 'badge-status-paid' : 'badge-status-pending'">
-                                            <i :class="value.tinh_trang >= 1 ? 'fa-solid fa-check me-1' : 'fa-solid fa-clock me-1'"></i>
-                                            {{ value.tinh_trang >= 1 ? 'Đã Thanh Toán' : 'Chờ Thanh Toán' }}
+                                        <span v-if="value.tinh_trang == 1" class="badge rounded-pill px-2.5 py-1 text-xs badge-status-paid">
+                                            <i class="fa-solid fa-check me-1"></i> Đã Thanh Toán
+                                        </span>
+                                        <span v-else-if="value.tinh_trang == 2" class="badge rounded-pill px-2.5 py-1 text-xs bg-danger-subtle text-danger">
+                                            <i class="fa-solid fa-ban me-1"></i> Đã Hủy
+                                        </span>
+                                        <span v-else class="badge rounded-pill px-2.5 py-1 text-xs badge-status-pending">
+                                            <i class="fa-solid fa-clock me-1"></i> Chờ Thanh Toán
                                         </span>
                                     </td>
                                     <td class="text-end text-muted small">{{ value.gio_tao || 'Vừa xong' }}</td>

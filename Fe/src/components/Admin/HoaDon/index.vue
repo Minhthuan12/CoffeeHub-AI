@@ -65,8 +65,9 @@
                                             </td>
                                             <td class="text-center">
                                                 <span v-if="value.tinh_trang == 1" class="badge bg-success w-100">Đã
-                                                    thanh
-                                                    toán</span>
+                                                    thanh toán</span>
+                                                <span v-else-if="value.tinh_trang == 2" class="badge bg-danger w-100">Đã
+                                                    hủy</span>
                                                 <span v-else class="badge bg-warning text-dark w-100">Chưa thanh
                                                     toán</span>
                                             </td>

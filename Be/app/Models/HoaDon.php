@@ -11,6 +11,7 @@ class HoaDon extends Model
 
     public const TRANG_THAI_CHUA_THANH_TOAN = 0;
     public const TRANG_THAI_DA_THANH_TOAN = 1;
+    public const TRANG_THAI_DA_HUY = 2;
 
     protected $table = 'hoa_dons';
 
