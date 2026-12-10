@@ -182,6 +182,7 @@ class ChucNangSeeder extends Seeder
             ["id" => 138, "ten_chuc_nang" => "Yêu cầu hủy món sau khi gửi bếp"],
             ["id" => 139, "ten_chuc_nang" => "Duyệt / Từ chối yêu cầu hủy món"],
             ["id" => 140, "ten_chuc_nang" => "Xem giá vốn (COGS) & báo cáo lãi gộp"],
+            ["id" => 141, "ten_chuc_nang" => "Chat AI Copilot quản lý"],
         ]);
     }
 }

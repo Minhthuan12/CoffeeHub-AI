@@ -202,6 +202,11 @@ const routes = [
     component: () => import("../components/Admin/TrangCaNhan/index.vue"),
     beforeEnter: checkLogin
   },
+  {
+    path: "/admin/ai-copilot",
+    component: () => import("../components/Admin/AiCopilot/index.vue"),
+    beforeEnter: checkLogin
+  },
 ];
 
 const router = createRouter({

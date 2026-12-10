@@ -9,6 +9,7 @@ use App\Models\AiRecommendationLog;
 use App\Models\Ban;
 use App\Models\SanPham;
 use App\Services\AiBaristaService;
+use App\Services\AiCopilotService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -228,6 +229,44 @@ class AiBaristaController extends Controller
         return response()->json([
             'status' => 1,
             'data'   => $forecast
+        ]);
+    }
+
+    /**
+     * AI Copilot: Chat hỏi đáp số liệu cho quản lý (chỉ đọc, ẩn danh PII) (UC36)
+     */
+    public function copilotChat(Request $request, AiCopilotService $copilotService)
+    {
+        $validated = $request->validate([
+            'question'          => 'required|string|max:500',
+            'history'           => 'nullable|array|max:6',
+            'history.*.role'    => 'nullable|string|max:20',
+            'history.*.content' => 'nullable|string',
+            'tu_ngay'           => 'nullable|date_format:Y-m-d',
+            'den_ngay'          => 'nullable|date_format:Y-m-d',
+        ], [
+            'question.required'   => 'Vui lòng nhập câu hỏi cho AI Copilot!',
+            'question.max'        => 'Câu hỏi không được vượt quá 500 ký tự!',
+            'history.max'         => 'Lịch sử hội thoại gửi kèm tối đa 6 lượt!',
+            'tu_ngay.date_format' => 'Ngày bắt đầu phải đúng định dạng YYYY-MM-DD!',
+            'den_ngay.date_format'=> 'Ngày kết thúc phải đúng định dạng YYYY-MM-DD!',
+        ]);
+
+        $result = $copilotService->answerQuestion(
+            $validated['question'],
+            $validated['history'] ?? [],
+            $validated['tu_ngay'] ?? null,
+            $validated['den_ngay'] ?? null
+        );
+
+        return response()->json([
+            'status'          => 1,
+            'reply'           => $result['reply'],
+            'source'          => $result['source'],
+            'fallback_reason' => $result['fallback_reason'],
+            'tu_ngay'         => $result['tu_ngay'],
+            'den_ngay'        => $result['den_ngay'],
+            'context_summary' => $result['context_summary'],
         ]);
     }
 }

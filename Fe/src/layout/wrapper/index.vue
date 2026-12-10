@@ -50,6 +50,7 @@
           <div class="sidebar-submenu">
             <router-link class="sidebar-submenu-link" to="/admin/dashboard/default" @click="closeOnMobile">Thống Kê AI Barista</router-link>
             <router-link class="sidebar-submenu-link" to="/admin/dashboard/default" @click="closeOnMobile">AI Copilot Dự Báo Kho</router-link>
+            <router-link v-if="canViewAiCopilot" class="sidebar-submenu-link" to="/admin/ai-copilot" @click="closeOnMobile">Chat AI Copilot Quản Lý</router-link>
           </div>
         </div>
 
@@ -292,6 +293,10 @@ export default {
     canViewKiemKe() {
       if (Number(this.profile?.is_master) === 1) return true;
       return Array.isArray(this.profile?.quyen_ids) && this.profile.quyen_ids.includes(132);
+    },
+    canViewAiCopilot() {
+      if (Number(this.profile?.is_master) === 1) return true;
+      return Array.isArray(this.profile?.quyen_ids) && this.profile.quyen_ids.includes(141);
     }
   },
   mounted() {
@@ -336,7 +341,9 @@ export default {
     },
     autoOpenMenu() {
       const path = this.$route.path;
-      if (['/admin/nhan-vien', '/admin/khach-hang', '/admin/nha-cung-cap', '/admin/chuc-vu', '/admin/chuc-nang', '/admin/phan-quyen'].some(p => path.startsWith(p))) {
+      if (path.startsWith('/admin/ai-copilot')) {
+        this.openMenu = 'ai';
+      } else if (['/admin/nhan-vien', '/admin/khach-hang', '/admin/nha-cung-cap', '/admin/chuc-vu', '/admin/chuc-nang', '/admin/phan-quyen'].some(p => path.startsWith(p))) {
         this.openMenu = 'users';
       } else if (['/admin/ban', '/admin/khu-vuc-ban'].some(p => path.startsWith(p))) {
         this.openMenu = 'ban';

@@ -358,4 +358,10 @@ Route::prefix('admin')->group(function () {
         Route::get('/z-report/{id}', [PhienCaController::class, 'zReport'])->middleware('checkLogin:129,130');
         Route::get('/lich-su', [PhienCaController::class, 'lichSu'])->middleware('checkLogin:130');
     });
+
+    // AI Copilot Chat cho Quản lý (UC36)
+    Route::prefix('ai')->group(function () {
+        Route::post('/copilot/chat', [AiBaristaController::class, 'copilotChat'])
+            ->middleware(['checkLogin:141', 'throttle:ai-copilot']);
+    });
 });
