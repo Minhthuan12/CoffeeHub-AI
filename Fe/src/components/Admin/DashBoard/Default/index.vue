@@ -40,8 +40,8 @@
             </div>
         </div>
 
-        <!-- ROW 1: 4 CORE BUSINESS KPI CARDS -->
-        <div class="row row-cols-1 row-cols-md-2 row-cols-xl-4 g-3 mb-4" data-aos="fade-up" data-aos-delay="100">
+        <!-- ROW 1: CORE BUSINESS KPI CARDS -->
+        <div class="row row-cols-1 row-cols-md-2 row-cols-xl-5 g-3 mb-4" data-aos="fade-up" data-aos-delay="100">
             <!-- DOANH THU HÔM NAY -->
             <div class="col">
                 <div class="card border-0 shadow-sm rounded-4 h-100 hover-lift kpi-card-light border-top border-4 border-amber-500">
@@ -129,6 +129,31 @@
                                 <i class="fa-solid fa-mobile-screen me-1"></i>O2O Table
                             </span>
                             <span class="text-muted small">Tự gọi tại bàn</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- NGUYÊN LIỆU CẦN NHẬP (UC33) -->
+            <div class="col">
+                <div class="card border-0 shadow-sm rounded-4 h-100 hover-lift kpi-card-light border-top border-4" :class="lowStockAlert.count > 0 ? 'border-danger' : 'border-success'">
+                    <div class="card-body p-3.5">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <span class="text-uppercase fw-bold text-secondary tracking-wide small">Nguyên Liệu Cần Nhập</span>
+                            <div class="kpi-icon-box rounded-3 d-flex align-items-center justify-content-center" :class="lowStockAlert.count > 0 ? 'bg-danger bg-opacity-10 text-danger' : 'bg-success bg-opacity-10 text-success'">
+                                <i class="fa-solid fa-triangle-exclamation fs-5"></i>
+                            </div>
+                        </div>
+                        <h3 class="mb-1 fw-bold" :class="lowStockAlert.count > 0 ? 'text-danger' : 'text-dark'">
+                            {{ lowStockAlert.count || 0 }} <span class="fs-6 fw-normal text-muted">Loại</span>
+                        </h3>
+                        <div class="d-flex align-items-center justify-content-between text-xs mt-2">
+                            <span class="badge rounded-pill px-2 py-0.5 font-semibold" :class="lowStockAlert.count > 0 ? 'bg-danger text-white' : 'bg-success bg-opacity-10 text-success border border-success'">
+                                {{ lowStockAlert.count > 0 ? 'Tồn ≤ mức cảnh báo' : 'Kho ổn định' }}
+                            </span>
+                            <router-link to="/admin/nguyen-lieu" class="text-decoration-none fw-semibold small text-primary">
+                                Xem kho →
+                            </router-link>
                         </div>
                     </div>
                 </div>
@@ -514,6 +539,10 @@ export default {
                 deficit_alerts: 0
             },
             aiForecastList: [],
+            lowStockAlert: {
+                count: 0,
+                data: []
+            },
             chartData: {
                 labels: [],
                 datasets: [{
@@ -661,6 +690,7 @@ export default {
             this.loadKpiDashboard();
             this.loadAiAnalytics();
             this.loadAiForecast();
+            this.loadLowStockAlert();
             this.load7NgayGanNhat();
             this.loadDoanhThuTheoDanhMuc();
             this.loadHoaDonHomNay();
@@ -702,6 +732,20 @@ export default {
                     if (res.data.data.details && res.data.data.details.length) {
                         this.aiForecastList = res.data.data.details;
                     }
+                }
+            })
+            .catch(() => {});
+        },
+        loadLowStockAlert() {
+            axios.get('http://127.0.0.1:8000/api/admin/nguyen-lieu/canh-bao-ton', {
+                headers: { 'Authorization': `Bearer ${localStorage.getItem('xs')}` }
+            })
+            .then((res) => {
+                if (res.data && res.data.status) {
+                    this.lowStockAlert = {
+                        count: Number(res.data.count) || 0,
+                        data: Array.isArray(res.data.data) ? res.data.data : []
+                    };
                 }
             })
             .catch(() => {});

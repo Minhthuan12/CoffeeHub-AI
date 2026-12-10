@@ -160,6 +160,7 @@ Route::prefix('admin')->group(function () {
     // Nguyên liệu
     Route::prefix('nguyen-lieu')->group(function () {
         Route::get('/get-data', [NguyenLieuController::class, 'getData'])->middleware('checkLogin:29');
+        Route::get('/canh-bao-ton', [NguyenLieuController::class, 'canhBaoTon'])->middleware('checkLogin:29');
         Route::get('/get-data-active', [NguyenLieuController::class, 'getDataActive'])->middleware('checkLogin:30');
         Route::post('/store', [NguyenLieuController::class, 'store'])->middleware('checkLogin:31');
         Route::post('/delete', [NguyenLieuController::class, 'destroy'])->middleware('checkLogin:32');

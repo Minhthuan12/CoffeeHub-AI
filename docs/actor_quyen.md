@@ -28,3 +28,15 @@ Tài liệu tổng hợp chính xác các chức vụ (`chuc_vus.slug_chuc_vu`) 
    - `/ai/recommendation/analytics` (`checkLogin:127`), `/ai/copilot/inventory-forecast` (`checkLogin:127,141`)
    - `/orders/{id}/status` yêu cầu đúng `qr_token` (`t`) của bàn sở hữu đơn hàng.
 4. **Quyền dùng variadic OR trong `routes/api.php`**: `checkLogin:41,126` (`/phan-cong-ca-lam/lich-tuan`), `checkLogin:129,130` (`/phien-ca/ca-hien-tai`, `/z-report/{id}`), `checkLogin:133,134` (`/kiem-ke-kho/huy-phieu`), `checkLogin:138,139` (`/huy-mon/get-data`).
+
+## 3. Bảng ánh xạ Tác nhân đặc tả (36 UC) -> Chức vụ trong code (`slug_chuc_vu`)
+
+| Tác nhân theo đặc tả | Chức vụ thực tế trong code (`slug_chuc_vu`) | Ghi chú |
+|:---|:---|:---|
+| `Admin` | `admin` (`is_master = 1` và `admin` thường `is_master = 0`) | Toàn quyền cấu hình hệ thống, nhân sự, thực đơn, phân quyền |
+| `Quản lý` | `truong-ca` | Cấu hình BOM (UC24), duyệt kiểm kê (UC32), duyệt hủy món (UC29), xếp ca (UC35), Copilot & COGS (UC36) |
+| `Thu ngân` | `thu-ngan` (`phuc-vu` hỗ trợ một phần) | Thu ngân thực hiện POS, thu tiền/duyệt đơn QR, mở/chốt ca Z-Report, yêu cầu hủy món; `phuc-vu` hỗ trợ một phần: tạo yêu cầu hủy món (`138`), POS phục vụ bàn |
+| `Barista` | `pha-che`, `bep` | KDS pha chế & hoàn tất món tự động trừ kho BOM (UC28) |
+| `Thủ kho` | `thu-kho` | Nhập/xuất kho (UC31), tạo/gửi kiểm kê (UC32), xem cảnh báo tồn kho tối thiểu (UC33) |
+| `Hệ thống` | Tác vụ tự động Backend (`OrderApiController`, `GiaoDichController`, `BomDeductionService`, `ProductAvailabilityService`, endpoint `/canh-bao-ton`) | Tự tính tiền & voucher trên server, đối soát VietQR, trừ kho BOM, tự tắt/bật món khi hết NL, cảnh báo tồn `<= muc_canh_bao` |
+| *(Ngoài đặc tả)* | `ke-toan`, `bao-ve`, `tap-vu` | Các vai trò mở rộng phục vụ thực tế vận hành cửa hàng (ngoài đặc tả 36 UC gốc) |
