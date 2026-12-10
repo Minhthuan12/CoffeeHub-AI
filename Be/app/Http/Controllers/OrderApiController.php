@@ -62,7 +62,15 @@ class OrderApiController extends Controller
         $customerPhone = $request->input('customer_phone') ?? $request->customer_phone;
         $customerName  = $request->input('customer_name') ?? $request->customer_name;
         $customerEmail = $request->input('customer_email') ?? $request->customer_email;
-        if ($customerPhone) {
+
+        // Ưu tiên 1: Khách hàng thành viên đã đăng nhập qua Sanctum
+        $userKhach = Auth::guard('sanctum')->user();
+        if ($userKhach && ($userKhach instanceof KhachHang)) {
+            $id_khach_hang = $userKhach->id;
+            $customerName  = $userKhach->ho_va_ten;
+            $customerPhone = $userKhach->so_dien_thoai;
+        } elseif ($customerPhone) {
+            // Ưu tiên 2: Khách vãng lai nhập số điện thoại
             $khach = KhachHang::where('so_dien_thoai', $customerPhone)->first();
             if (!$khach) {
                 $cleanPhone = preg_replace('/[^0-9]/', '', $customerPhone);
@@ -108,10 +116,14 @@ class OrderApiController extends Controller
                     'ma_hoa_don' => 'HD-' . (1000 + $hoaDon->id)
                 ]);
             } else {
-                $hoaDon->update([
+                $updateData = [
                     'phuong_thuc_thanh_toan' => $phuongThuc,
                     'yeu_cau_tien_mat'       => $yeuCauTienMat,
-                ]);
+                ];
+                if ($id_khach_hang != 1) {
+                    $updateData['id_khach_hang'] = $id_khach_hang;
+                }
+                $hoaDon->update($updateData);
             }
 
             // Thêm các món vào chi tiết hóa đơn kèm tính toán giá từ Backend
@@ -401,10 +413,10 @@ class OrderApiController extends Controller
                 )
                 ->get();
 
-            // Kiểm tra trạng thái khớp VietQR qua tài khoản ngân hàng (UC16)
-            $order->is_vietqr_paid = \App\Models\GiaoDich::where('id_hoa_don', $order->id)
-                ->where('creditAmount', '>=', $order->tong_tien)
-                ->exists();
+            // Kiểm tra trạng thái khớp VietQR qua tài khoản ngân hàng (UC16) - tổng giao dịch đã đối soát theo id_hoa_don
+            $paidViaVietQr = $order->tong_tien > 0
+                && (float) \App\Models\GiaoDich::where('id_hoa_don', $order->id)->sum('creditAmount') >= (float) $order->tong_tien;
+            $order->is_vietqr_paid = $paidViaVietQr;
         }
 
         return response()->json([
@@ -450,6 +462,12 @@ class OrderApiController extends Controller
             ->where('tinh_trang', 0)
             ->update(['tinh_trang' => 1]);
 
+        // Tích điểm thành viên nếu đơn thuộc về khách hàng thành viên (mỗi 10.000 đ = 1 điểm, tối thiểu 1 điểm cho mỗi đơn hoàn tất)
+        if ($hoaDon->id_khach_hang && $hoaDon->id_khach_hang != 1) {
+            $diemCong = max(1, intval(floor($hoaDon->tong_tien / 10000)));
+            KhachHang::where('id', $hoaDon->id_khach_hang)->increment('diem_tich_luy', $diemCong);
+        }
+
         return response()->json([
             'status'     => 1,
             'message'    => 'Duyệt thanh toán Pay-First thành công! Đơn hàng đã được chuyển ngay tới quầy pha chế KDS.',
@@ -475,7 +493,7 @@ class OrderApiController extends Controller
 
         $hoaDon->update([
             'ly_do_huy'  => $lyDo,
-            'tinh_trang' => 2 // 2: Đã hủy / từ chối
+            'tinh_trang' => HoaDon::TRANG_THAI_DA_HUY,
         ]);
 
         ChiTietHoaDon::where('id_hoa_don', $hoaDon->id)->delete();

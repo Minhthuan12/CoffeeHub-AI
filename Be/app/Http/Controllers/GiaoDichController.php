@@ -9,6 +9,7 @@ use App\Models\ChiTietHoaDon;
 use App\Jobs\sendMailJob;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
 class GiaoDichController extends Controller
@@ -24,60 +25,119 @@ class GiaoDichController extends Controller
         ];
 
         $response = Http::post('https://api-mb.midstack.io.vn/api/transactions', $payload);
-        if ($response['success'] == true) {
-            $data = $response['data']['transactionHistoryList'];
-            foreach ($data as $key => $value) {
-                $check = GiaoDich::where('refNo', $value['refNo'])->first();
-                if (!$check) {
-                    $ma_hoa_don = null;
-                    if (preg_match('/HD(\d+)/', $value['description'], $matches)) {
-                        $ma_hoa_don = 'HD-' . $matches[1];
-                    }
-                    GiaoDich::create([
-                        'creditAmount' => $value['creditAmount'],
-                        'description' => $value['description'],
-                        'refNo' => $value['refNo'],
-                        'ma_hoa_don' => $ma_hoa_don,
-                    ]);
-                    $hoa_don = HoaDon::where('ma_hoa_don', $ma_hoa_don)->first();
-                    if ($hoa_don && $hoa_don->tong_tien <= $value['creditAmount']) {
-                        $hoa_don->tinh_trang = 1;
-                        $hoa_don->phuong_thuc_thanh_toan = 2;
-                        $hoa_don->save();
+        if (!$response->successful() || empty($response['success'])) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Không thể đồng bộ giao dịch ngân hàng.',
+            ], 502);
+        }
 
-                        // Pay-First VietQR: Chuyển các món chưa duyệt (0) sang quầy Barista pha chế (1)
-                        ChiTietHoaDon::where('id_hoa_don', $hoa_don->id)
-                            ->where('tinh_trang', 0)
-                            ->update(['tinh_trang' => 1]);
+        $data = $response['data']['transactionHistoryList'] ?? [];
+        $synced = 0;
+        $matched = 0;
 
-                        // Gửi email hóa đơn cho khách hàng sau khi xác nhận chuyển khoản
-                        $khachHang = KhachHang::find($hoa_don->id_khach_hang);
-                        if ($khachHang && $khachHang->email) {
-                            $chiTiet = ChiTietHoaDon::where('id_hoa_don', $hoa_don->id)
-                                ->join('san_phams', 'chi_tiet_hoa_dons.id_san_pham', '=', 'san_phams.id')
-                                ->select('chi_tiet_hoa_dons.so_luong', 'chi_tiet_hoa_dons.don_gia', 'san_phams.ten_san_pham')
-                                ->get()
-                                ->toArray();
+        foreach ($data as $value) {
+            $result = self::reconcileTransaction($value);
+            if ($result['created']) {
+                $synced++;
+            }
+            if ($result['matched_paid']) {
+                $matched++;
+            }
+        }
 
-                            dispatch(new sendMailJob(
-                                $khachHang->email,
-                                'Xác nhận thanh toán thành công - ' . $hoa_don->ma_hoa_don,
-                                'view_mail_hoa_don_thanh_toan',
-                                [
-                                    'ho_va_ten'              => $khachHang->ho_va_ten,
-                                    'ma_hoa_don'             => $hoa_don->ma_hoa_don,
-                                    'tong_tien'              => $hoa_don->tong_tien,
-                                    'tien_truoc_giam'        => $hoa_don->tien_truoc_giam,
-                                    'so_tien_giam'           => $hoa_don->so_tien_giam,
-                                    'phuong_thuc_thanh_toan' => 2,
-                                    'ngay_thanh_toan'        => now()->format('d/m/Y H:i'),
-                                    'chi_tiet'               => $chiTiet,
-                                ]
-                            ));
-                        }
+        return response()->json([
+            'status'  => true,
+            'synced'  => $synced,
+            'matched' => $matched,
+        ]);
+    }
+
+    /**
+     * Đối soát 1 giao dịch ngân hàng theo mã hóa đơn trong nội dung chuyển khoản
+     * và thống nhất lưu khóa ngoại id_hoa_don vào bảng giao_diches (UC16).
+     * Bọc trong DB::transaction + lockForUpdate để chặn cộng trùng khi nhận cùng refNo.
+     */
+    public static function reconcileTransaction(array $value): array
+    {
+        $refNo = trim((string) ($value['refNo'] ?? ''));
+        if ($refNo === '') {
+            return ['created' => false, 'matched_paid' => false, 'giao_dich' => null];
+        }
+
+        return DB::transaction(function () use ($value, $refNo) {
+            $existing = GiaoDich::where('refNo', $refNo)->lockForUpdate()->first();
+            if ($existing) {
+                return ['created' => false, 'matched_paid' => false, 'giao_dich' => $existing];
+            }
+
+            $description = (string) ($value['description'] ?? '');
+            $creditAmount = (int) ($value['creditAmount'] ?? 0);
+
+            $hoaDon = null;
+            if (preg_match('/HD-?(\d+)/i', $description, $matches)) {
+                $digits = $matches[1];
+                $hoaDon = HoaDon::whereIn('ma_hoa_don', ['HD-' . $digits, 'HD' . $digits])
+                    ->lockForUpdate()
+                    ->first();
+            }
+
+            $giaoDich = GiaoDich::create([
+                'creditAmount' => $creditAmount,
+                'description'  => $description,
+                'refNo'        => $refNo,
+                'id_hoa_don'   => $hoaDon?->id,
+            ]);
+
+            $matchedPaid = false;
+            if ($hoaDon) {
+                $totalTransferred = (float) GiaoDich::where('id_hoa_don', $hoaDon->id)->sum('creditAmount');
+                if ($hoaDon->tinh_trang == HoaDon::TRANG_THAI_CHUA_THANH_TOAN && $totalTransferred >= (float) $hoaDon->tong_tien) {
+                    $hoaDon->tinh_trang = HoaDon::TRANG_THAI_DA_THANH_TOAN;
+                    $hoaDon->phuong_thuc_thanh_toan = 2; // VietQR / Chuyển khoản
+                    $hoaDon->yeu_cau_tien_mat = 0;
+                    $hoaDon->save();
+
+                    // Pay-First VietQR: Chuyển các món chưa duyệt (0) sang quầy Barista pha chế (1)
+                    ChiTietHoaDon::where('id_hoa_don', $hoaDon->id)
+                        ->where('tinh_trang', 0)
+                        ->update(['tinh_trang' => 1]);
+
+                    $matchedPaid = true;
+
+                    // Gửi email hóa đơn cho khách hàng sau khi xác nhận chuyển khoản
+                    $khachHang = KhachHang::find($hoaDon->id_khach_hang);
+                    if ($khachHang && $khachHang->email) {
+                        $chiTiet = ChiTietHoaDon::where('id_hoa_don', $hoaDon->id)
+                            ->join('san_phams', 'chi_tiet_hoa_dons.id_san_pham', '=', 'san_phams.id')
+                            ->select('chi_tiet_hoa_dons.so_luong', 'chi_tiet_hoa_dons.don_gia', 'san_phams.ten_san_pham')
+                            ->get()
+                            ->toArray();
+
+                        dispatch(new sendMailJob(
+                            $khachHang->email,
+                            'Xác nhận thanh toán thành công - ' . $hoaDon->ma_hoa_don,
+                            'view_mail_hoa_don_thanh_toan',
+                            [
+                                'ho_va_ten'              => $khachHang->ho_va_ten,
+                                'ma_hoa_don'             => $hoaDon->ma_hoa_don,
+                                'tong_tien'              => $hoaDon->tong_tien,
+                                'tien_truoc_giam'        => $hoaDon->tien_truoc_giam,
+                                'so_tien_giam'           => $hoaDon->so_tien_giam,
+                                'phuong_thuc_thanh_toan' => 2,
+                                'ngay_thanh_toan'        => now()->format('d/m/Y H:i'),
+                                'chi_tiet'               => $chiTiet,
+                            ]
+                        ));
                     }
                 }
             }
-        }
+
+            return [
+                'created'      => true,
+                'matched_paid' => $matchedPaid,
+                'giao_dich'    => $giaoDich,
+            ];
+        });
     }
 }
