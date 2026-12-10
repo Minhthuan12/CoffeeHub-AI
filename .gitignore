@@ -32,3 +32,12 @@ Thumbs.db
 *.pptx
 *.ppt
 *.pdf
+
+# Backups, SQL dumps & temporary scripts
+backup/
+*.sql
+output.txt
+inspect_*.php
+check_*.php
+verify_*.php
+audit_*.php
