@@ -679,7 +679,9 @@ export default {
             .catch(() => {});
         },
         loadAiAnalytics() {
-            axios.get('http://127.0.0.1:8000/api/ai/recommendation/analytics')
+            axios.get('http://127.0.0.1:8000/api/ai/recommendation/analytics', {
+                headers: { 'Authorization': `Bearer ${localStorage.getItem('xs')}` }
+            })
             .then((res) => {
                 if (res.data && res.data.status && res.data.data) {
                     this.aiAnalytics = res.data.data;
@@ -691,7 +693,9 @@ export default {
             .catch(() => {});
         },
         loadAiForecast() {
-            axios.get('http://127.0.0.1:8000/api/ai/copilot/inventory-forecast')
+            axios.get('http://127.0.0.1:8000/api/ai/copilot/inventory-forecast', {
+                headers: { 'Authorization': `Bearer ${localStorage.getItem('xs')}` }
+            })
             .then((res) => {
                 if (res.data && res.data.status && res.data.data) {
                     this.aiForecast = res.data.data;

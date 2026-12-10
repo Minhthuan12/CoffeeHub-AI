@@ -181,7 +181,7 @@ if ($emptyBan && $spTest && $custToken) {
         json_encode($tc, JSON_UNESCAPED_UNICODE)
     );
 
-    $statusRes = httpCall('GET', "{$baseUrl}/orders/{$createdOrderId}/status");
+    $statusRes = httpCall('GET', "{$baseUrl}/orders/{$createdOrderId}/status?t=" . urlencode($emptyBan->qr_token));
     assertCheck(
         !empty($statusRes['json']['order']['vietqr_url']) && str_contains($statusRes['json']['order']['vietqr_url'], config('vietqr.account_no')),
         '1.3c. /orders/{id}/status trả vietqr_url theo config/vietqr.php'

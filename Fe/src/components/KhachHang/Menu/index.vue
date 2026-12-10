@@ -1816,7 +1816,13 @@ export default {
     pollOrderStatus(orderId) {
       this.stopPolling();
       const check = () => {
-        axios.get(`http://127.0.0.1:8000/api/orders/${orderId}/status`)
+        const qrToken = this.currentTable?.qr_token
+          || this.$route?.query?.t
+          || new URLSearchParams(window.location.search).get('t')
+          || '';
+        axios.get(`http://127.0.0.1:8000/api/orders/${orderId}/status`, {
+          params: { t: qrToken }
+        })
           .then(res => {
             if (res.data.status === 1) {
               this.activeOrderState = res.data;

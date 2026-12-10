@@ -368,20 +368,35 @@ class OrderApiController extends Controller
     }
 
     /**
-     * Khách hàng kiểm tra trạng thái đơn hàng của mình (UC19)
+     * Khách hàng kiểm tra trạng thái đơn hàng của mình (UC19) — bắt buộc kèm qr_token của đúng bàn
      */
-    public function getOrderStatus($id)
+    public function getOrderStatus(Request $request, $id)
     {
+        $qrToken = trim((string) (
+            $request->query('t')
+            ?? $request->query('qr_token')
+            ?? $request->input('qr_token')
+            ?? $request->header('X-QR-Token', '')
+        ));
+
+        $banCheck = $qrToken !== '' ? Ban::where('qr_token', $qrToken)->first() : null;
+        if (!$banCheck) {
+            return response()->json([
+                'status'  => 0,
+                'message' => 'Thiếu hoặc sai mã QR bàn để kiểm tra trạng thái đơn hàng!',
+            ], 403);
+        }
+
         $hoaDon = HoaDon::join('bans', 'hoa_dons.id_ban', '=', 'bans.id')
             ->select('hoa_dons.*', 'bans.ten_ban')
             ->where('hoa_dons.id', $id)
             ->first();
 
-        if (!$hoaDon) {
+        if (!$hoaDon || (int) $hoaDon->id_ban !== (int) $banCheck->id) {
             return response()->json([
                 'status'  => 0,
-                'message' => 'Không tìm thấy hóa đơn!'
-            ], 404);
+                'message' => 'Không có quyền xem trạng thái đơn hàng này hoặc đơn không tồn tại!'
+            ], 403);
         }
 
         $items = ChiTietHoaDon::join('san_phams', 'chi_tiet_hoa_dons.id_san_pham', '=', 'san_phams.id')

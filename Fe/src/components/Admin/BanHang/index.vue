@@ -2199,10 +2199,18 @@ export default {
 
         handleManualRefresh() {
             this.isManualRefreshing = true;
-            this.fetchPendingQrOrders();
-            setTimeout(() => {
-                this.isManualRefreshing = false;
-            }, 600);
+            axios.get('http://127.0.0.1:8000/api/lay-giao-dich', {
+                headers: {
+                    'Authorization': `Bearer ${localStorage.getItem('xs')}`
+                }
+            })
+            .catch(() => {})
+            .finally(() => {
+                this.fetchPendingQrOrders();
+                setTimeout(() => {
+                    this.isManualRefreshing = false;
+                }, 600);
+            });
         },
 
         formatTimeAgo(timeStr) {

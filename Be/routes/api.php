@@ -45,7 +45,7 @@ Route::get('/admin/chuc-vu/public-active', [ChucVuController::class, 'getDataAct
 Route::get('/check-login', [NhanVienController::class, 'checkLogin']);
 Route::post('/quen-mat-khau', [NhanVienController::class, 'quenMatKhau']);
 Route::post('/dat-mat-khau-moi', [NhanVienController::class, 'datMatKhauMoi']);
-Route::get('/lay-giao-dich', [GiaoDichController::class, 'getData']);
+Route::get('/lay-giao-dich', [GiaoDichController::class, 'getData'])->middleware('checkLogin:96,122');
 
 // ==========================================
 // TÀI KHOẢN KHÁCH HÀNG THÀNH VIÊN (UC01, UC02, UC03, UC04, UC05)
@@ -77,16 +77,16 @@ Route::get('/vietqr/config', [OrderApiController::class, 'getVietQrConfig']);
 Route::post('/orders/qr-create', [OrderApiController::class, 'createQrOrder']);
 Route::get('/orders/{id}/status', [OrderApiController::class, 'getOrderStatus']);
 Route::post('/voucher/check', [VoucherController::class, 'kiemTraVoucherPublic']);
-Route::get('/pos/orders/pending', [OrderApiController::class, 'getPendingQrOrders']);
-Route::post('/pos/orders/{id}/approve', [OrderApiController::class, 'approveOrderPayment']);
-Route::post('/pos/orders/{id}/reject', [OrderApiController::class, 'rejectOrder']);
+Route::get('/pos/orders/pending', [OrderApiController::class, 'getPendingQrOrders'])->middleware('checkLogin:122,97');
+Route::post('/pos/orders/{id}/approve', [OrderApiController::class, 'approveOrderPayment'])->middleware('checkLogin:122,97');
+Route::post('/pos/orders/{id}/reject', [OrderApiController::class, 'rejectOrder'])->middleware('checkLogin:90,122');
 
 // Quầy Barista (KDS Realtime) & Kho Định lượng (BOM)
-Route::get('/kds/queue', [OrderApiController::class, 'getKdsQueue']);
-Route::post('/kds/orders/{id}/start', [OrderApiController::class, 'startMakingOrder']);
-Route::post('/kds/orders/{id}/complete', [OrderApiController::class, 'completeOrder']);
-Route::get('/inventory/recipes', [OrderApiController::class, 'getBomRecipes']);
-Route::get('/inventory/items', [OrderApiController::class, 'getInventoryItems']);
+Route::get('/kds/queue', [OrderApiController::class, 'getKdsQueue'])->middleware('checkLogin:114');
+Route::post('/kds/orders/{id}/start', [OrderApiController::class, 'startMakingOrder'])->middleware('checkLogin:114,115');
+Route::post('/kds/orders/{id}/complete', [OrderApiController::class, 'completeOrder'])->middleware('checkLogin:115');
+Route::get('/inventory/recipes', [OrderApiController::class, 'getBomRecipes'])->middleware('checkLogin:63');
+Route::get('/inventory/items', [OrderApiController::class, 'getInventoryItems'])->middleware('checkLogin:29');
 
 // ==========================================
 // AI BARISTA ASSISTANT & COPILOT (UC08 & UC36)
@@ -96,8 +96,8 @@ Route::prefix('ai')->group(function () {
     Route::post('/chat', [AiBaristaController::class, 'chat']);
     Route::get('/session/{id}/history', [AiBaristaController::class, 'getSessionHistory']);
     Route::post('/recommendation/purchase', [AiBaristaController::class, 'markPurchased']);
-    Route::get('/recommendation/analytics', [AiBaristaController::class, 'getAnalytics']);
-    Route::get('/copilot/inventory-forecast', [AiBaristaController::class, 'getCopilotForecast']);
+    Route::get('/recommendation/analytics', [AiBaristaController::class, 'getAnalytics'])->middleware('checkLogin:127');
+    Route::get('/copilot/inventory-forecast', [AiBaristaController::class, 'getCopilotForecast'])->middleware('checkLogin:127,141');
 });
 
 // ==========================================

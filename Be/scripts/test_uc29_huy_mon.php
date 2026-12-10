@@ -174,7 +174,7 @@ try {
     check($cReqPartial === 200 && $ycPartialId && (int) $dReqPartial['data']['trang_thai'] === 0, '3a. Thu ngân gửi yêu cầu hủy 1 phần -> trang_thai=0');
 
     // KDS hiện nhãn cho_huy = true
-    [, $dKds] = httpReq('GET', $baseUrl . '/kds/queue');
+    [, $dKds] = httpReq('GET', $baseUrl . '/kds/queue', null, $tokenPhaChe);
     $foundKds = collect($dKds['data'] ?? [])->firstWhere('id', $ct1->id);
     check($foundKds && !empty($foundKds['cho_huy']), '3b. KDS /kds/queue gắn cờ cho_huy = true cho món đang chờ hủy');
 
@@ -240,6 +240,7 @@ try {
         && $hdVoucher->id_voucher === null && (float) $hdVoucher->so_tien_giam === 0.0 && (float) $hdVoucher->tong_tien === 15000.0,
         '5. Người có 139 tạo được duyệt ngay + hủy làm mất điều kiện tối thiểu voucher -> bỏ voucher (15,000đ)'
     );
+    HoaDon::whereIn('id', $createdHdIds)->update(['created_at' => now()->subMinutes(5)]);
 
     // 6. Đơn đã thanh toán tiền mặt trong phiên ca -> hủy món hoàn tiền mặt -> Z-Report trừ đúng + thống kê bỏ món đã hủy
     [$cOpenShift, $dOpenShift] = httpReq('POST', $baseUrl . '/admin/phien-ca/mo-ca', ['tien_dau_ca' => 100000], $tokenThuNgan);

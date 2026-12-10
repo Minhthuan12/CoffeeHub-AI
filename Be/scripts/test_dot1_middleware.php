@@ -405,7 +405,7 @@ $recipe = CongThucMon::first();
 $defaultPhanCongId = PhanCongCaLam::first()?->id ?? 1;
 if ($recipe) {
     $prod = SanPham::find($recipe->id_san_pham);
-    $beforeRes = httpCall('GET', "{$baseUrl}/ai/copilot/inventory-forecast");
+    $beforeRes = httpCall('GET', "{$baseUrl}/ai/copilot/inventory-forecast", null, $masterToken);
     assertCheck($beforeRes['http'] === 200 && !empty($beforeRes['json']['status']), 'GET /ai/copilot/inventory-forecast baseline OK');
 
     $findIng = function (array $list, int $idNl): ?array {
@@ -436,7 +436,7 @@ if ($recipe) {
         'thanh_tien' => 10000,
         'tinh_trang' => 0,
     ]);
-    $afterCancelRes = httpCall('GET', "{$baseUrl}/ai/copilot/inventory-forecast");
+    $afterCancelRes = httpCall('GET', "{$baseUrl}/ai/copilot/inventory-forecast", null, $masterToken);
     $afterCancelIng = $findIng($afterCancelRes['json']['data']['details'] ?? [], (int) $recipe->id_nguyen_lieu);
     $afterCancelUsage = (float) ($afterCancelIng['du_bao_tieu_thu_3ngay'] ?? 0);
     assertCheck(abs($afterCancelUsage - $beforeUsage) < 0.0001, "UC36 ignores cancelled order (tinh_trang=2): before={$beforeUsage}, afterCancel={$afterCancelUsage}");
@@ -458,7 +458,7 @@ if ($recipe) {
         'thanh_tien' => 10000,
         'tinh_trang' => 1,
     ]);
-    $afterPaidRes = httpCall('GET', "{$baseUrl}/ai/copilot/inventory-forecast");
+    $afterPaidRes = httpCall('GET', "{$baseUrl}/ai/copilot/inventory-forecast", null, $masterToken);
     $afterPaidIng = $findIng($afterPaidRes['json']['data']['details'] ?? [], (int) $recipe->id_nguyen_lieu);
     $afterPaidUsage = (float) ($afterPaidIng['du_bao_tieu_thu_3ngay'] ?? 0);
     assertCheck($afterPaidUsage > $beforeUsage, "UC36 includes paid order (tinh_trang=1): before={$beforeUsage}, afterPaid={$afterPaidUsage}");
@@ -491,7 +491,7 @@ if ($emptyBan && $spTest) {
     assertCheck(($qrCreate['http'] === 200 || $qrCreate['http'] === 201) && $orderId && $maHd, 'UC16 POST /orders/qr-create creates pending VietQR order');
 
     if ($orderId) {
-        $pendingBefore = httpCall('GET', "{$baseUrl}/pos/orders/pending");
+        $pendingBefore = httpCall('GET', "{$baseUrl}/pos/orders/pending", null, $thuNganToken);
         $foundBefore = null;
         foreach ($pendingBefore['json']['data'] ?? [] as $ord) {
             if ((int) $ord['id'] === (int) $orderId) {
@@ -564,7 +564,7 @@ if ($emptyBan && $spTest) {
         );
 
         $reloadedOrder->update(['tinh_trang' => 0]);
-        $pendingMatched = httpCall('GET', "{$baseUrl}/pos/orders/pending");
+        $pendingMatched = httpCall('GET', "{$baseUrl}/pos/orders/pending", null, $thuNganToken);
         $foundMatched = null;
         foreach ($pendingMatched['json']['data'] ?? [] as $ord) {
             if ((int) $ord['id'] === (int) $orderId) {
