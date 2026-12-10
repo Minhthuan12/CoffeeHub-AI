@@ -17,7 +17,7 @@
                                 </span>
                             </div>
                             <p class="text-secondary mb-0 small mt-1">
-                                Xin chào Quản Trị Viên! Hệ thống đang phục vụ ổn định • Ngữ cảnh: <span class="text-dark fw-semibold">☀️ 32°C (Nắng ấm)</span> — AI Barista đang ưu tiên tư vấn nhóm thức uống giải nhiệt thanh mát.
+                                Xin chào Quản Trị Viên! Bảng số liệu tổng hợp trực tiếp từ dữ liệu đơn hàng, kho nguyên liệu và AI Barista.
                             </p>
                         </div>
                     </div>
@@ -56,10 +56,10 @@
                             {{ formatVND(kpi.doanh_thu_hom_nay) }}
                         </h3>
                         <div class="d-flex align-items-center justify-content-between text-xs mt-2">
-                            <span class="badge bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-pill px-2 py-0.5 font-semibold">
-                                <i class="fa-solid fa-arrow-trend-up me-1"></i>+12.8%
+                            <span class="badge bg-amber-50 text-amber-800 border border-amber-200 rounded-pill px-2 py-0.5 font-semibold">
+                                <i class="fa-regular fa-calendar me-1"></i>{{ kpi.ngay || 'Hôm nay' }}
                             </span>
-                            <span class="text-muted small">So với hôm qua</span>
+                            <span class="text-muted small">Theo ngày thống kê</span>
                         </div>
                     </div>
                 </div>
@@ -99,7 +99,7 @@
                             </div>
                         </div>
                         <h3 class="mb-1 fw-bold text-dark">
-                            {{ kpi.ban_dang_phuc_vu || 0 }} <span class="fs-6 fw-normal text-muted">/ {{ kpi.tong_so_ban || 15 }} Bàn</span>
+                            {{ kpi.ban_dang_phuc_vu || 0 }} <span class="fs-6 fw-normal text-muted">/ {{ kpi.tong_so_ban || 0 }} Bàn</span>
                         </h3>
                         <div class="d-flex align-items-center justify-content-between text-xs mt-2">
                             <div class="progress flex-grow-1 me-2 rounded-pill" style="height: 6px;">
@@ -186,6 +186,7 @@
                                     <span>{{ item.ten_san_pham }}</span>
                                     <span class="badge bg-amber-600 text-white rounded-circle px-1.5 py-0.5 text-xs">{{ item.so_lan_goi_y }}</span>
                                 </span>
+                                <span v-if="aiTopRecommended.length === 0" class="text-muted small">Chưa có dữ liệu gợi ý AI.</span>
                             </div>
                         </div>
                     </div>
@@ -239,6 +240,9 @@
                                                 Đủ kho
                                             </span>
                                         </td>
+                                    </tr>
+                                    <tr v-if="aiForecastList.length === 0">
+                                        <td colspan="4" class="text-center text-muted py-3 small">Chưa có dữ liệu dự báo kho.</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -384,6 +388,9 @@
                                     </td>
                                     <td class="text-end text-muted small">{{ value.gio_tao || 'Vừa xong' }}</td>
                                 </tr>
+                                <tr v-if="hoa_don_hom_nay.length === 0">
+                                    <td colspan="5" class="text-center text-muted py-4 small">Chưa có hóa đơn nào.</td>
+                                </tr>
                             </tbody>
                         </table>
                     </div>
@@ -438,6 +445,9 @@
                                         </span>
                                     </td>
                                 </tr>
+                                <tr v-if="lich_ca_lam_hom_nay.length === 0">
+                                    <td colspan="4" class="text-center text-muted py-4 small">Chưa có lịch phân công ca hôm nay.</td>
+                                </tr>
                             </tbody>
                         </table>
                     </div>
@@ -483,40 +493,32 @@ export default {
             lich_ca_lam_hom_nay: [],
             hoa_don_hom_nay: [],
             kpi: {
-                doanh_thu_hom_nay: 3450000,
-                hoa_don_hom_nay: 48,
-                ban_dang_phuc_vu: 9,
-                tong_so_ban: 15,
-                khach_hang_moi: 26
+                ngay: '',
+                doanh_thu_hom_nay: 0,
+                hoa_don_hom_nay: 0,
+                ban_dang_phuc_vu: 0,
+                tong_so_ban: 0,
+                khach_hang_moi: 0
             },
             // AI Analytics & Copilot Forecast data
             aiAnalytics: {
-                total_sessions: 64,
-                total_messages: 182,
-                total_recommendations: 52,
-                total_purchased: 29,
-                conversion_rate_pct: 55.8
+                total_sessions: 0,
+                total_messages: 0,
+                total_recommendations: 0,
+                total_purchased: 0,
+                conversion_rate_pct: 0
             },
-            aiTopRecommended: [
-                { ten_san_pham: 'Cà Phê Muối Biển', so_lan_goi_y: 24 },
-                { ten_san_pham: 'Trà Đào Hồng Đài', so_lan_goi_y: 19 },
-                { ten_san_pham: 'Trà Sữa Đường Đen', so_lan_goi_y: 15 }
-            ],
+            aiTopRecommended: [],
             aiForecast: {
-                total_materials: 31,
+                total_materials: 0,
                 deficit_alerts: 0
             },
-            aiForecastList: [
-                { ten_nguyen_lieu: 'Hạt Cà Phê Robusta', don_vi_tinh: 'kg', ton_hien_tai: 48.5, du_bao_tieu_thu_3ngay: 7.2, nguy_co_thieu_hang: false, so_luong_can_nhap: 0 },
-                { ten_nguyen_lieu: 'Sữa Đặc Vinamilk', don_vi_tinh: 'hộp', ton_hien_tai: 118, du_bao_tieu_thu_3ngay: 24.5, nguy_co_thieu_hang: false, so_luong_can_nhap: 0 },
-                { ten_nguyen_lieu: 'Trà Đen Lộc Phát', don_vi_tinh: 'kg', ton_hien_tai: 14.2, du_bao_tieu_thu_3ngay: 3.8, nguy_co_thieu_hang: false, so_luong_can_nhap: 0 },
-                { ten_nguyen_lieu: 'Kem Béo Richs', don_vi_tinh: 'hộp', ton_hien_tai: 42.0, du_bao_tieu_thu_3ngay: 12.0, nguy_co_thieu_hang: false, so_luong_can_nhap: 0 }
-            ],
+            aiForecastList: [],
             chartData: {
-                labels: ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Hôm Nay'],
+                labels: [],
                 datasets: [{
                     label: 'Doanh Thu Thực Thu',
-                    data: [2800000, 3100000, 2950000, 3600000, 4200000, 5100000, 3450000],
+                    data: [],
                     backgroundColor: '#d97706',
                     hoverBackgroundColor: '#b45309',
                     borderRadius: 8,
@@ -557,15 +559,18 @@ export default {
                 }
             },
             chartData1: {
-                labels: ['Cà Phê', 'Trà Trái Cây', 'Trà Sữa', 'Đá Xay', 'Bánh Ngọt'],
+                labels: [],
                 datasets: [{
-                    data: [42, 28, 16, 8, 6],
+                    data: [],
                     backgroundColor: [
                         '#d97706',
                         '#f59e0b',
                         '#10b981',
                         '#3b82f6',
-                        '#f43f5e'
+                        '#f43f5e',
+                        '#8b5cf6',
+                        '#06b6d4',
+                        '#f97316'
                     ],
                     borderWidth: 0,
                     hoverOffset: 6
@@ -584,7 +589,8 @@ export default {
                         padding: 10,
                         callbacks: {
                             label: function (context) {
-                                return ' ' + context.label + ': ' + context.raw + '%';
+                                const val = Number(context.raw) || 0;
+                                return ' ' + context.label + ': ' + new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val);
                             }
                         }
                     }
@@ -601,15 +607,16 @@ export default {
             return '7 Ngày Gần Nhất';
         },
         occupancyRate() {
-            const total = this.kpi.tong_so_ban || 15;
-            const serving = this.kpi.ban_dang_phuc_vu || 9;
+            const total = Number(this.kpi.tong_so_ban) || 0;
+            const serving = Number(this.kpi.ban_dang_phuc_vu) || 0;
+            if (total <= 0) return 0;
             return Math.min(100, Math.round((serving / total) * 100));
         },
         tong_doanh_thu_7_ngay() {
             if (this.chartData && this.chartData.datasets && this.chartData.datasets[0] && Array.isArray(this.chartData.datasets[0].data)) {
                 return this.chartData.datasets[0].data.reduce((a, b) => a + (Number(b) || 0), 0);
             }
-            return 25200000;
+            return 0;
         },
         trung_binh_doanh_thu_7_ngay() {
             const arr = this.chartData.datasets[0].data;
@@ -720,12 +727,20 @@ export default {
             .then((res) => {
                 if (res.data && res.data.status && res.data.data) {
                     this.chartData1 = res.data.data;
-                    this.is_load1 = true;
-                } else {
-                    this.is_load1 = true;
+                    const list = Array.isArray(res.data.list) ? res.data.list : [];
+                    const palette = res.data.data?.datasets?.[0]?.backgroundColor || [];
+                    const total = list.reduce((sum, it) => sum + (Number(it.tong_doanh_thu) || 0), 0);
+                    this.danh_sach_danh_muc_thong_ke = list.map((it, idx) => ({
+                        name: it.ten_danh_muc,
+                        value: Number(it.tong_doanh_thu) || 0,
+                        percent: total > 0 ? Math.round(((Number(it.tong_doanh_thu) || 0) / total) * 100) : 0,
+                        color: palette[idx % palette.length] || '#d97706'
+                    }));
                 }
+                this.is_load1 = true;
             })
             .catch(() => {
+                this.danh_sach_danh_muc_thong_ke = [];
                 this.is_load1 = true;
             });
         },
@@ -737,22 +752,11 @@ export default {
                 if (res.data && res.data.status && (res.data.data || res.data.list)) {
                     this.hoa_don_hom_nay = res.data.data || res.data.list;
                 } else {
-                    // Fallback preview
-                    this.hoa_don_hom_nay = [
-                        { ma_hoa_don: 'HD-1215', ten_ban: 'Bàn 4', tong_tien: 95000, tinh_trang: 1, gio_tao: '16:35' },
-                        { ma_hoa_don: 'HD-1214', ten_ban: 'Bàn 20', tong_tien: 165000, tinh_trang: 1, gio_tao: '16:12' },
-                        { ma_hoa_don: 'HD-1213', ten_ban: 'Bàn 1', tong_tien: 80000, tinh_trang: 1, gio_tao: '15:50' },
-                        { ma_hoa_don: 'HD-1212', ten_ban: 'Bàn 8', tong_tien: 120000, tinh_trang: 1, gio_tao: '15:20' }
-                    ];
+                    this.hoa_don_hom_nay = [];
                 }
             })
             .catch(() => {
-                this.hoa_don_hom_nay = [
-                    { ma_hoa_don: 'HD-1215', ten_ban: 'Bàn 4', tong_tien: 95000, tinh_trang: 1, gio_tao: '16:35' },
-                    { ma_hoa_don: 'HD-1214', ten_ban: 'Bàn 20', tong_tien: 165000, tinh_trang: 1, gio_tao: '16:12' },
-                    { ma_hoa_don: 'HD-1213', ten_ban: 'Bàn 1', tong_tien: 80000, tinh_trang: 1, gio_tao: '15:50' },
-                    { ma_hoa_don: 'HD-1212', ten_ban: 'Bàn 8', tong_tien: 120000, tinh_trang: 1, gio_tao: '15:20' }
-                ];
+                this.hoa_don_hom_nay = [];
             });
         },
         loadDanhSachLamViecHomNay() {
@@ -763,21 +767,11 @@ export default {
                 if (res.data && res.data.status && (res.data.data || res.data.list)) {
                     this.lich_ca_lam_hom_nay = res.data.data || res.data.list;
                 } else {
-                    this.lich_ca_lam_hom_nay = [
-                        { ho_va_ten: 'Trần Thanh Tùng', ten_chuc_vu: 'Barista', ten_ca: 'Ca Chiều (14:00 - 22:00)', tinh_trang: 1 },
-                        { ho_va_ten: 'Nguyễn Văn Lộc', ten_chuc_vu: 'Thu Ngân', ten_ca: 'Ca Chiều (14:00 - 22:00)', tinh_trang: 1 },
-                        { ho_va_ten: 'Bùi Vĩnh Luận', ten_chuc_vu: 'Quản Lý', ten_ca: 'Hành Chính', tinh_trang: 1 },
-                        { ho_va_ten: 'Phạm Vũ Hòa', ten_chuc_vu: 'Thủ Kho', ten_ca: 'Ca Sáng (06:00 - 14:00)', tinh_trang: 0 }
-                    ];
+                    this.lich_ca_lam_hom_nay = [];
                 }
             })
             .catch(() => {
-                this.lich_ca_lam_hom_nay = [
-                    { ho_va_ten: 'Trần Thanh Tùng', ten_chuc_vu: 'Barista', ten_ca: 'Ca Chiều (14:00 - 22:00)', tinh_trang: 1 },
-                    { ho_va_ten: 'Nguyễn Văn Lộc', ten_chuc_vu: 'Thu Ngân', ten_ca: 'Ca Chiều (14:00 - 22:00)', tinh_trang: 1 },
-                    { ho_va_ten: 'Bùi Vĩnh Luận', ten_chuc_vu: 'Quản Lý', ten_ca: 'Hành Chính', tinh_trang: 1 },
-                    { ho_va_ten: 'Phạm Vũ Hòa', ten_chuc_vu: 'Thủ Kho', ten_ca: 'Ca Sáng (06:00 - 14:00)', tinh_trang: 0 }
-                ];
+                this.lich_ca_lam_hom_nay = [];
             });
         }
     }
