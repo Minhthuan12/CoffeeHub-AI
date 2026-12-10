@@ -113,5 +113,20 @@ class NhanVienSeeder extends Seeder
                 'is_master' => 0,
             ]
         ]);
+
+        $thuKhoId = DB::table('chuc_vus')->where('slug_chuc_vu', 'thu-kho')->value('id');
+        if ($thuKhoId && !DB::table('nhan_viens')->where('email', 'thukho@gmail.com')->exists()) {
+            DB::table('nhan_viens')->insert([
+                'ho_va_ten' => 'Nguyễn Thủ Kho',
+                'email' => 'thukho@gmail.com',
+                'password' => Hash::make('123456'),
+                'so_dien_thoai' => '0909888777',
+                'tinh_trang' => 1,
+                'id_chuc_vu' => $thuKhoId,
+                'is_master' => 0,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
     }
 }

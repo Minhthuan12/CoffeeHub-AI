@@ -19,6 +19,7 @@ class ChucVuSeeder extends Seeder
             ['id' => 7, 'ten_chuc_vu' => 'Bảo vệ', 'slug_chuc_vu' => 'bao-ve', 'tinh_trang' => 1],
             ['id' => 8, 'ten_chuc_vu' => 'Tạp vụ', 'slug_chuc_vu' => 'tap-vu', 'tinh_trang' => 1],
             ['id' => 9, 'ten_chuc_vu' => 'Kế toán', 'slug_chuc_vu' => 'ke-toan', 'tinh_trang' => 1],
+            ['id' => 10, 'ten_chuc_vu' => 'Thủ kho', 'slug_chuc_vu' => 'thu-kho', 'tinh_trang' => 1],
         ]);
     }
 }

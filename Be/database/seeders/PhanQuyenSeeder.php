@@ -254,6 +254,8 @@ class PhanQuyenSeeder extends Seeder
             ['id_quyen' => 6, 'id_chuc_nang' => 124],
             ['id_quyen' => 6, 'id_chuc_nang' => 125],
             ['id_quyen' => 6, 'id_chuc_nang' => 126],
+            ['id_quyen' => 6, 'id_chuc_nang' => 129],
+            ['id_quyen' => 6, 'id_chuc_nang' => 130],
 
             // ==================== 7. BẢO VỆ ====================
             ['id_quyen' => 7, 'id_chuc_nang' => 35],
@@ -316,6 +318,28 @@ class PhanQuyenSeeder extends Seeder
             ['id_quyen' => 9, 'id_chuc_nang' => 125],
             ['id_quyen' => 9, 'id_chuc_nang' => 126],
             ['id_quyen' => 9, 'id_chuc_nang' => 127],
+            ['id_quyen' => 9, 'id_chuc_nang' => 129],
+            ['id_quyen' => 9, 'id_chuc_nang' => 130],
+            ['id_quyen' => 9, 'id_chuc_nang' => 131],
         ]);
+
+        // Gán động quyền cho Admin thường, Trưởng ca (129..131) và Thủ kho (tra theo slug_chuc_vu)
+        $grantBySlug = function (string $slug, array $cnIds) {
+            $roleId = DB::table('chuc_vus')->where('slug_chuc_vu', $slug)->value('id');
+            if (!$roleId) {
+                return;
+            }
+            foreach ($cnIds as $cnId) {
+                DB::table('chi_tiet_phan_quyens')->updateOrInsert(
+                    ['id_quyen' => $roleId, 'id_chuc_nang' => $cnId],
+                    ['created_at' => now(), 'updated_at' => now()]
+                );
+            }
+        };
+
+        $allCnIds = DB::table('chuc_nangs')->pluck('id')->all();
+        $grantBySlug('admin', $allCnIds);
+        $grantBySlug('truong-ca', [129, 130, 131]);
+        $grantBySlug('thu-kho', array_merge(range(23, 36), range(46, 52), [123, 124, 125, 126, 131]));
     }
 }

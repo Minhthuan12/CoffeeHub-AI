@@ -170,6 +170,9 @@ class ChucNangSeeder extends Seeder
             ["id" => 125, "ten_chuc_nang" => "Đổi mật khẩu cá nhân"],
             ["id" => 126, "ten_chuc_nang" => "Đăng ký ca làm cá nhân"],
             ["id" => 127, "ten_chuc_nang" => "Xem KPI dashboard"],
+            ["id" => 129, "ten_chuc_nang" => "Quản lý Giao Ca (Mở/Chốt ca, Z-Report)"],
+            ["id" => 130, "ten_chuc_nang" => "Xem Lịch Sử Phiên Ca & Báo Cáo"],
+            ["id" => 131, "ten_chuc_nang" => "Quản lý Xuất Kho Thủ Công (Hao hụt/Hư hỏng)"],
         ]);
     }
 }
