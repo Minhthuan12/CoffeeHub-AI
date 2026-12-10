@@ -99,6 +99,7 @@
             <router-link class="sidebar-submenu-link" to="/admin/danh-muc" @click="closeOnMobile">Danh Mục</router-link>
             <router-link class="sidebar-submenu-link" to="/admin/nguyen-lieu" @click="closeOnMobile">Nguyên Liệu</router-link>
             <router-link class="sidebar-submenu-link" to="/admin/nhap-xuat-kho" @click="closeOnMobile">Nhập / Xuất Kho</router-link>
+            <router-link v-if="canViewKiemKe" class="sidebar-submenu-link" to="/admin/kiem-ke-kho" @click="closeOnMobile">Kiểm Kê Kho</router-link>
           </div>
         </div>
 
@@ -286,6 +287,12 @@ export default {
       profile: {}
     };
   },
+  computed: {
+    canViewKiemKe() {
+      if (Number(this.profile?.is_master) === 1) return true;
+      return Array.isArray(this.profile?.quyen_ids) && this.profile.quyen_ids.includes(132);
+    }
+  },
   mounted() {
     this.getProfile();
     this.autoOpenMenu();
@@ -332,7 +339,7 @@ export default {
         this.openMenu = 'users';
       } else if (['/admin/ban', '/admin/khu-vuc-ban'].some(p => path.startsWith(p))) {
         this.openMenu = 'ban';
-      } else if (['/admin/san-pham', '/admin/cong-thuc-mon', '/admin/danh-muc', '/admin/nguyen-lieu', '/admin/nhap-xuat-kho'].some(p => path.startsWith(p))) {
+      } else if (['/admin/san-pham', '/admin/cong-thuc-mon', '/admin/danh-muc', '/admin/nguyen-lieu', '/admin/nhap-xuat-kho', '/admin/kiem-ke-kho'].some(p => path.startsWith(p))) {
         this.openMenu = 'sanpham';
       } else if (['/admin/ca-lam-viec', '/admin/phan-cong-ca-lam', '/admin/phien-ca'].some(p => path.startsWith(p))) {
         this.openMenu = 'calam';

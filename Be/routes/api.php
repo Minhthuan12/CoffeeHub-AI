@@ -25,6 +25,7 @@ use App\Http\Controllers\AiBaristaController;
 use App\Http\Controllers\ThongKeController;
 use App\Http\Controllers\PhienCaController;
 use App\Http\Controllers\PhieuXuatKhoController;
+use App\Http\Controllers\KiemKeKhoController;
 use App\Http\Controllers\KhachHangAuthController;
 use App\Http\Controllers\CaLamViecController;
 use App\Http\Controllers\PhanCongCaLamController;
@@ -189,6 +190,19 @@ Route::prefix('admin')->group(function () {
         Route::post('/delete', [PhieuXuatKhoController::class, 'destroy'])->middleware('checkLogin:131');
         Route::post('/them-chi-tiet', [PhieuXuatKhoController::class, 'themChiTiet'])->middleware('checkLogin:131');
         Route::post('/xoa-chi-tiet', [PhieuXuatKhoController::class, 'xoaChiTiet'])->middleware('checkLogin:131');
+    });
+
+    // Kiểm kê kho định kỳ & Lịch sử tồn kho (UC32)
+    Route::prefix('kiem-ke-kho')->group(function () {
+        Route::get('/get-data', [KiemKeKhoController::class, 'getData'])->middleware('checkLogin:132');
+        Route::get('/chi-tiet/{id}', [KiemKeKhoController::class, 'chiTiet'])->middleware('checkLogin:132');
+        Route::post('/store', [KiemKeKhoController::class, 'store'])->middleware('checkLogin:133');
+        Route::post('/cap-nhat-chi-tiet', [KiemKeKhoController::class, 'capNhatChiTiet'])->middleware('checkLogin:133');
+        Route::post('/gui-duyet', [KiemKeKhoController::class, 'guiDuyet'])->middleware('checkLogin:133');
+        Route::post('/tu-choi', [KiemKeKhoController::class, 'tuChoi'])->middleware('checkLogin:134');
+        Route::post('/duyet-phieu', [KiemKeKhoController::class, 'duyetPhieu'])->middleware('checkLogin:134');
+        Route::post('/huy-phieu', [KiemKeKhoController::class, 'huyPhieu'])->middleware('checkLogin:133,134');
+        Route::get('/lich-su-ton', [KiemKeKhoController::class, 'lichSuTon'])->middleware('checkLogin:135');
     });
 
     // Ca làm việc & Phân công ca làm (UC35)

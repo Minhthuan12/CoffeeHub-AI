@@ -59,6 +59,11 @@ const routes = [
     beforeEnter: checkLogin
   },
   {
+    path: "/admin/kiem-ke-kho",
+    component: () => import("../components/Admin/Kho/KiemKe/index.vue"),
+    beforeEnter: checkLogin
+  },
+  {
     path: "/admin/khu-vuc-ban",
     component: () => import("../components/Admin/KhuVucBan/index.vue"),
     beforeEnter: checkLogin

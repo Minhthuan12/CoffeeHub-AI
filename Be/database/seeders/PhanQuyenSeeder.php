@@ -339,7 +339,8 @@ class PhanQuyenSeeder extends Seeder
 
         $allCnIds = DB::table('chuc_nangs')->pluck('id')->all();
         $grantBySlug('admin', $allCnIds);
-        $grantBySlug('truong-ca', [129, 130, 131]);
-        $grantBySlug('thu-kho', array_merge(range(23, 36), range(46, 52), [123, 124, 125, 126, 131]));
+        $grantBySlug('truong-ca', [129, 130, 131, 132, 133, 134, 135]);
+        $grantBySlug('ke-toan', [132, 135]);
+        $grantBySlug('thu-kho', array_merge(range(23, 36), range(46, 52), [123, 124, 125, 126, 131, 132, 133, 135]));
     }
 }

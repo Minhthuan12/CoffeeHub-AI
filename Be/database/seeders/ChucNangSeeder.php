@@ -173,6 +173,10 @@ class ChucNangSeeder extends Seeder
             ["id" => 129, "ten_chuc_nang" => "Quản lý Giao Ca (Mở/Chốt ca, Z-Report)"],
             ["id" => 130, "ten_chuc_nang" => "Xem Lịch Sử Phiên Ca & Báo Cáo"],
             ["id" => 131, "ten_chuc_nang" => "Quản lý Xuất Kho Thủ Công (Hao hụt/Hư hỏng)"],
+            ["id" => 132, "ten_chuc_nang" => "Xem danh sách & chi tiết kiểm kê kho"],
+            ["id" => 133, "ten_chuc_nang" => "Tạo, cập nhật & gửi duyệt phiếu kiểm kê kho"],
+            ["id" => 134, "ten_chuc_nang" => "Duyệt, từ chối & điều chỉnh tồn kho kiểm kê"],
+            ["id" => 135, "ten_chuc_nang" => "Xem lịch sử biến động tồn kho"],
         ]);
     }
 }

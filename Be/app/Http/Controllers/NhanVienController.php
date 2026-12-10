@@ -9,6 +9,7 @@ use App\Http\Requests\UpdateNhanVienRequest;
 use App\Http\Requests\UpdateProfileRequest;
 use App\Http\Requests\DoiMatKhauTrangCaNhanRequest;
 use App\Http\Requests\DatMatKhauMoiRequest;
+use App\Models\ChiTietPhanQuyen;
 use App\Models\NhanVien;
 use App\Models\ChucVu;
 use Illuminate\Http\Request;
@@ -278,6 +279,16 @@ class NhanVienController extends Controller
                     'chuc_vus.ten_chuc_vu'
                 )
                 ->first();
+
+            if ($profile) {
+                $profile->quyen_ids = (int) $profile->is_master === 1
+                    ? []
+                    : ChiTietPhanQuyen::where('id_quyen', $profile->id_chuc_vu)
+                        ->pluck('id_chuc_nang')
+                        ->map(fn ($id) => (int) $id)
+                        ->values()
+                        ->all();
+            }
 
             return response()->json([
                 'status' => 1,
