@@ -25,8 +25,7 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Document files (Báo cáo, slide)
-/docs/
+# Document binaries (Báo cáo, slide)
 *.docx
 *.doc
 *.pptx
