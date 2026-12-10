@@ -27,11 +27,17 @@ class checkLoginMiddleWare
                 ], 403);
             }
 
-            // UC01: Khóa tài khoản tinh_trang = 0 -> vô hiệu hóa cả token đang giữ
+            // UC01: Khóa tài khoản tinh_trang = 0 hoặc bị khóa đăng nhập -> vô hiệu hóa cả token đang giữ
             if ((int) $user->tinh_trang !== \App\Models\NhanVien::TRANG_THAI_HOAT_DONG) {
                 return response()->json([
                     'status'  => 0,
                     'message' => 'Tài khoản đã bị khóa',
+                ], 403);
+            }
+            if ($user->bi_khoa_dang_nhap || ($user->khoa_den_luc && now()->lt($user->khoa_den_luc))) {
+                return response()->json([
+                    'status'  => 0,
+                    'message' => 'Tài khoản đang bị khóa đăng nhập!',
                 ], 403);
             }
 

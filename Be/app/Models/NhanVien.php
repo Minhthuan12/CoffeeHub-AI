@@ -24,7 +24,15 @@ class NhanVien extends Authenticatable
         'password',
         'so_dien_thoai',
         'tinh_trang',
+        'so_lan_sai',
+        'bi_khoa_dang_nhap',
+        'khoa_den_luc',
         'id_chuc_vu',
         'hash_reset',
+    ];
+
+    protected $casts = [
+        'bi_khoa_dang_nhap' => 'boolean',
+        'khoa_den_luc'      => 'datetime',
     ];
 }

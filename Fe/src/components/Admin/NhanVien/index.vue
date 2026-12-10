@@ -113,9 +113,20 @@
                           <i :class="value.tinh_trang == 1 ? 'fa-solid fa-circle-check' : 'fa-solid fa-circle-pause'"></i>
                           {{ value.tinh_trang == 1 ? 'Hoạt Động' : 'Tạm Tắt' }}
                         </button>
+                        <div v-if="isLoginLocked(value)" class="mt-1">
+                          <span class="badge bg-danger"><i class="fa-solid fa-lock me-1"></i>Khóa đăng nhập</span>
+                        </div>
                       </td>
                       <td style="text-align:center;">
-                        <div style="display:flex; gap:6px; justify-content:center;">
+                        <div style="display:flex; gap:6px; justify-content:center; flex-wrap:wrap;">
+                          <button
+                            v-if="isLoginLocked(value)"
+                            @click="moKhoaDangNhap(value)"
+                            class="ch-btn ch-btn-warning ch-btn-sm"
+                            title="Mở khóa đăng nhập"
+                          >
+                            <i class="fa-solid fa-unlock me-1"></i>Mở khóa
+                          </button>
                           <button
                             @click="Object.assign(edit_nhan_vien, value)"
                             class="ch-btn ch-btn-info ch-btn-sm"
@@ -392,6 +403,29 @@ export default {
         })
         .catch((error) => {
           this.$toast.error(error.response?.data?.message || "Có lỗi xảy ra!");
+        });
+    },
+    isLoginLocked(value) {
+      if (!value) return false;
+      if (value.bi_khoa_dang_nhap) return true;
+      return Boolean(value.khoa_den_luc && new Date(value.khoa_den_luc) > new Date());
+    },
+    moKhoaDangNhap(value) {
+      const token = localStorage.getItem('xs');
+      axios
+        .post('http://127.0.0.1:8000/api/admin/nhan-vien/mo-khoa', { id: value.id }, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        })
+        .then((res) => {
+          if (res.data.status == 1) {
+            this.$toast.success(res.data.message);
+            this.loadDataNhanVien();
+          } else {
+            this.$toast.error(res.data.message || 'Không thể mở khóa!');
+          }
+        })
+        .catch((error) => {
+          this.$toast.error(error.response?.data?.message || 'Bạn không có quyền mở khóa đăng nhập!');
         });
     }
   },

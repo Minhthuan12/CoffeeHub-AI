@@ -126,7 +126,41 @@ class KhachHangAuthController extends Controller
         $phone = trim($request->so_dien_thoai);
         $khachHang = KhachHang::where('so_dien_thoai', $phone)->first();
 
-        if (!$khachHang || empty($khachHang->password) || !Hash::check($request->password, $khachHang->password)) {
+        if (!$khachHang || empty($khachHang->password)) {
+            return response()->json([
+                'status'  => 0,
+                'message' => 'Số điện thoại hoặc mật khẩu không chính xác!',
+            ], 401);
+        }
+
+        if ($khachHang->khoa_den_luc) {
+            if (now()->lt($khachHang->khoa_den_luc)) {
+                $mins = max(1, (int) ceil(now()->diffInSeconds($khachHang->khoa_den_luc) / 60));
+                return response()->json([
+                    'status'  => 0,
+                    'message' => "Tài khoản tạm thời bị khóa do nhập sai nhiều lần. Vui lòng thử lại sau {$mins} phút.",
+                ], 403);
+            }
+            $khachHang->khoa_den_luc = null;
+            $khachHang->so_lan_sai = 0;
+            $khachHang->save();
+        }
+
+        if (!Hash::check($request->password, $khachHang->password)) {
+            $khachHang->so_lan_sai = (int) $khachHang->so_lan_sai + 1;
+            if ($khachHang->so_lan_sai >= 5) {
+                $khachHang->khoa_den_luc = now()->addMinutes(15);
+                $khachHang->so_lan_sai = 0;
+                $khachHang->tokens()->delete();
+                $khachHang->save();
+
+                return response()->json([
+                    'status'  => 0,
+                    'message' => 'Tài khoản tạm thời bị khóa 15 phút do nhập sai mật khẩu quá 5 lần. Vui lòng thử lại sau!',
+                ], 403);
+            }
+
+            $khachHang->save();
             return response()->json([
                 'status'  => 0,
                 'message' => 'Số điện thoại hoặc mật khẩu không chính xác!',
@@ -138,6 +172,12 @@ class KhachHangAuthController extends Controller
                 'status'  => 0,
                 'message' => 'Tài khoản của bạn hiện đang bị khóa tạm thời. Vui lòng liên hệ quán!',
             ], 403);
+        }
+
+        if ($khachHang->so_lan_sai > 0 || $khachHang->khoa_den_luc) {
+            $khachHang->so_lan_sai = 0;
+            $khachHang->khoa_den_luc = null;
+            $khachHang->save();
         }
 
         // Tạo token Sanctum riêng cho khách hàng

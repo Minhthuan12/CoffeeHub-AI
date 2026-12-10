@@ -185,28 +185,107 @@ class NhanVienController extends Controller
     public function login(NhanVienDangNhapRequest $request)
     {
         $data = $request->validated();
-        $check = Auth::guard('nv')->attempt($data);
-        if ($check) {
-            $nv = Auth::guard('nv')->user();
-            if ((int) $nv->tinh_trang !== NhanVien::TRANG_THAI_HOAT_DONG) {
-                $nv->tokens()->delete();
-                return response()->json([
-                    'status'  => 0,
-                    'message' => 'Tài khoản đã bị khóa',
-                ], 403);
-            }
-            $token = $nv->createToken('token')->plainTextToken;
-            return response()->json([
-                'status' => 1,
-                'token' => $token
-            ]);
-        } else {
+        $nv = NhanVien::where('email', trim($data['email']))->first();
+
+        if (!$nv) {
             return response()->json([
                 'status'  => 0,
                 'message' => 'Email hoặc mật khẩu không chính xác!',
-            ]);
+            ], 401);
         }
+
+        // Hết hạn khóa tạm -> tự mở
+        if ($nv->khoa_den_luc) {
+            if (now()->lt($nv->khoa_den_luc)) {
+                $mins = max(1, (int) ceil(now()->diffInSeconds($nv->khoa_den_luc) / 60));
+                return response()->json([
+                    'status'  => 0,
+                    'message' => "Tài khoản đang tạm khóa đăng nhập. Vui lòng thử lại sau {$mins} phút.",
+                ], 403);
+            }
+            $nv->khoa_den_luc = null;
+            $nv->so_lan_sai = 0;
+            $nv->save();
+        }
+
+        if ($nv->bi_khoa_dang_nhap) {
+            return response()->json([
+                'status'  => 0,
+                'message' => 'Tài khoản đã bị khóa đăng nhập do nhập sai nhiều lần. Vui lòng liên hệ quản lý để mở khóa!',
+            ], 403);
+        }
+
+        if (!Hash::check($data['password'], $nv->password)) {
+            $nv->so_lan_sai = (int) $nv->so_lan_sai + 1;
+            if ($nv->so_lan_sai >= 5) {
+                $nv->tokens()->delete();
+                if ((int) $nv->is_master === 1) {
+                    $nv->khoa_den_luc = now()->addMinutes(15);
+                    $nv->so_lan_sai = 0;
+                    $nv->save();
+
+                    return response()->json([
+                        'status'  => 0,
+                        'message' => 'Tài khoản tạm thời bị khóa 15 phút do nhập sai mật khẩu quá 5 lần. Vui lòng thử lại sau!',
+                    ], 403);
+                }
+
+                $nv->bi_khoa_dang_nhap = true;
+                $nv->save();
+
+                return response()->json([
+                    'status'  => 0,
+                    'message' => 'Tài khoản đã bị khóa đăng nhập do nhập sai mật khẩu quá 5 lần. Vui lòng liên hệ quản lý để mở khóa!',
+                ], 403);
+            }
+
+            $nv->save();
+            return response()->json([
+                'status'  => 0,
+                'message' => 'Email hoặc mật khẩu không chính xác!',
+            ], 401);
+        }
+
+        if ((int) $nv->tinh_trang !== NhanVien::TRANG_THAI_HOAT_DONG) {
+            $nv->tokens()->delete();
+            return response()->json([
+                'status'  => 0,
+                'message' => 'Tài khoản đã bị khóa',
+            ], 403);
+        }
+
+        if ($nv->so_lan_sai > 0 || $nv->bi_khoa_dang_nhap || $nv->khoa_den_luc) {
+            $nv->so_lan_sai = 0;
+            $nv->bi_khoa_dang_nhap = false;
+            $nv->khoa_den_luc = null;
+            $nv->save();
+        }
+
+        $token = $nv->createToken('token')->plainTextToken;
+        return response()->json([
+            'status' => 1,
+            'token'  => $token,
+        ]);
     }
+
+    public function moKhoaDangNhap(Request $request)
+    {
+        $request->validate([
+            'id' => 'required|integer|exists:nhan_viens,id',
+        ]);
+
+        $nv = NhanVien::find($request->id);
+        $nv->so_lan_sai = 0;
+        $nv->bi_khoa_dang_nhap = false;
+        $nv->khoa_den_luc = null;
+        $nv->save();
+
+        return response()->json([
+            'status'  => 1,
+            'message' => "Đã mở khóa đăng nhập cho nhân viên {$nv->ho_va_ten}!",
+        ]);
+    }
+
     public function checkLogin()
     {
         $user = Auth::guard("sanctum")->user();
@@ -215,6 +294,12 @@ class NhanVienController extends Controller
                 return response()->json([
                     'status'  => 0,
                     'message' => 'Tài khoản đã bị khóa',
+                ], 403);
+            }
+            if ($user->bi_khoa_dang_nhap || ($user->khoa_den_luc && now()->lt($user->khoa_den_luc))) {
+                return response()->json([
+                    'status'  => 0,
+                    'message' => 'Tài khoản đang bị khóa đăng nhập!',
                 ], 403);
             }
             $info = NhanVien::join('chuc_vus', 'nhan_viens.id_chuc_vu', '=', 'chuc_vus.id')

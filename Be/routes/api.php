@@ -136,6 +136,7 @@ Route::prefix('admin')->group(function () {
         Route::post('/delete', [NhanVienController::class, 'destroy'])->middleware('checkLogin:20');
         Route::post('/update', [NhanVienController::class, 'update'])->middleware('checkLogin:21');
         Route::post('/change-status', [NhanVienController::class, 'changeStatus'])->middleware('checkLogin:22');
+        Route::post('/mo-khoa', [NhanVienController::class, 'moKhoaDangNhap'])->middleware('checkLogin:137');
     });
 
     // Trang cá nhân nhân viên

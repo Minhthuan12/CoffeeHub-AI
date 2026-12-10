@@ -23,6 +23,8 @@ class KhachHang extends Authenticatable
         'password',
         'so_dien_thoai',
         'tinh_trang',
+        'so_lan_sai',
+        'khoa_den_luc',
         'diem_tich_luy',
     ];
 
@@ -34,7 +36,8 @@ class KhachHang extends Authenticatable
     protected function casts(): array
     {
         return [
-            'password' => 'hashed',
+            'password'     => 'hashed',
+            'khoa_den_luc' => 'datetime',
         ];
     }
 
