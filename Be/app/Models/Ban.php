@@ -18,5 +18,7 @@ class Ban extends Model
         'ten_ban',
         'tinh_trang',
         'id_khu_vuc_ban',
+        'qr_token',
+        'qr_token_created_at',
     ];
 }

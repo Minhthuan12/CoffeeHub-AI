@@ -148,7 +148,7 @@ $createdOrderId = null;
 if ($emptyBan && $spTest && $custToken) {
     $origBanStatus = $emptyBan->tinh_trang;
     $qrOrder = httpCall('POST', "{$baseUrl}/orders/qr-create", [
-        'id_ban'      => $emptyBan->id,
+        'qr_token'    => $emptyBan->qr_token,
         'phuong_thuc' => 'VIETQR',
         'items'       => [
             [

@@ -87,20 +87,10 @@
         <div class="d-flex align-items-start gap-3">
           <i class="fa-solid fa-circle-exclamation fs-3 text-warning mt-1"></i>
           <div class="flex-grow-1">
-            <h6 class="fw-bold mb-1">Bạn chưa quét mã QR bàn hợp lệ!</h6>
-            <p class="small text-muted mb-2">
-              Để hệ thống tự động ghi nhận món về đúng vị trí bàn của bạn, vui lòng quét mã QR đặt tại mặt bàn hoặc chọn nhanh bàn bên dưới để thử nghiệm:
+            <h6 class="fw-bold mb-1">Không thể xác định bàn hợp lệ!</h6>
+            <p class="small text-muted mb-0">
+              {{ tableTokenError || 'Vui lòng quét mã QR đặt tại mặt bàn để hệ thống nhận diện đúng vị trí bàn của bạn.' }}
             </p>
-            <div class="d-flex flex-wrap gap-2">
-              <button
-                v-for="b in availableTables.slice(0, 8)"
-                :key="b.id"
-                class="btn btn-sm btn-outline-dark rounded-pill"
-                @click="selectTable(b)"
-              >
-                {{ b.ten_ban }}
-              </button>
-            </div>
           </div>
         </div>
       </div>
@@ -1377,6 +1367,7 @@ export default {
 
       // Dữ liệu bàn & thực đơn
       currentTable: null,
+      tableTokenError: '',
       availableTables: [],
       loadingTable: true,
       categories: [],
@@ -1570,49 +1561,40 @@ export default {
     },
 
     /**
-     * Nhận diện bàn từ URL (?ban=4 hoặc param) và khởi tạo
+     * Nhận diện bàn từ URL (?t={qr_token}) qua Backend — từ chối ?ban= cũ (UC06)
      */
     detectAndInitTable() {
       this.loadingTable = true;
-      const queryBan = this.$route.query.ban || this.$route.query.id_ban || this.$route.query.table;
+      this.tableTokenError = '';
+      const qrToken = String(this.$route.query.t || '').trim();
+      const legacyBan = this.$route.query.ban || this.$route.query.id_ban || this.$route.query.table;
 
-      axios.get('http://127.0.0.1:8000/api/ban/public')
+      if (!qrToken) {
+        this.currentTable = null;
+        this.tableTokenError = legacyBan
+          ? 'Đường dẫn cũ theo số bàn (?ban=) không còn được hỗ trợ. Vui lòng quét lại mã QR mới tại bàn!'
+          : 'Vui lòng quét mã QR đặt tại mặt bàn để xem thực đơn và gọi món!';
+        this.loadingTable = false;
+        return;
+      }
+
+      axios.get(`http://127.0.0.1:8000/api/ban/by-token/${encodeURIComponent(qrToken)}`)
         .then(res => {
-          this.availableTables = res.data.data || [];
-          if (queryBan) {
-            const found = this.availableTables.find(b => String(b.id) === String(queryBan) || b.ten_ban.toLowerCase().includes(String(queryBan).toLowerCase()));
-            if (found) {
-              this.currentTable = found;
-              this.cartStore.initTable(found.id, found.ten_ban);
-            } else {
-              // Bàn không hợp lệ
-              this.currentTable = null;
-            }
+          if (res.data?.status === 1 && res.data?.data) {
+            this.currentTable = res.data.data;
+            this.cartStore.initTable(this.currentTable.id, this.currentTable.ten_ban);
           } else {
-            // Chưa có query bàn, kiểm tra localStorage
-            const savedBanId = localStorage.getItem('coffeehub_last_table_id');
-            if (savedBanId) {
-              const f = this.availableTables.find(b => String(b.id) === String(savedBanId));
-              if (f) {
-                this.currentTable = f;
-                this.cartStore.initTable(f.id, f.ten_ban);
-              }
-            }
+            this.currentTable = null;
+            this.tableTokenError = res.data?.message || 'Mã QR bàn không hợp lệ!';
           }
         })
         .catch(err => {
-          console.error('Lỗi tải danh sách bàn:', err);
+          this.currentTable = null;
+          this.tableTokenError = err.response?.data?.message || 'Mã QR bàn không hợp lệ hoặc đã bị thu hồi!';
         })
         .finally(() => {
           this.loadingTable = false;
         });
-    },
-
-    selectTable(ban) {
-      this.currentTable = ban;
-      localStorage.setItem('coffeehub_last_table_id', ban.id);
-      this.cartStore.initTable(ban.id, ban.ten_ban);
-      this.$router.replace({ query: { ban: ban.id } }).catch(() => {});
     },
 
     /**
@@ -1779,7 +1761,7 @@ export default {
       this.orderError = '';
 
       const payload = {
-        id_ban: this.currentTable.id,
+        qr_token: this.currentTable.qr_token,
         items: this.cartStore.items.map(i => ({
           id_san_pham: i.id_san_pham,
           so_luong: i.so_luong,
@@ -1879,7 +1861,7 @@ export default {
       axios.post('http://127.0.0.1:8000/api/ai/chat', {
         message: text,
         session_id: this.aiSessionId,
-        table_id: this.currentTable ? this.currentTable.id : null
+        qr_token: this.currentTable ? this.currentTable.qr_token : null
       })
         .then(res => {
           if (res.data.status === 1) {

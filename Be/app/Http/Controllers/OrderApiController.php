@@ -21,24 +21,31 @@ class OrderApiController extends Controller
      */
     public function createQrOrder(Request $request)
     {
-        $id_ban = $request->input('id_ban') ?? $request->id_ban;
-        if (!$id_ban && ($request->input('table_code') || $request->table_code)) {
-            $tableCode = $request->input('table_code') ?? $request->table_code;
-            $ban = Ban::where('ten_ban', 'like', '%' . preg_replace('/[^0-9]/', '', $tableCode) . '%')->first();
-            $id_ban = $ban ? $ban->id : 4;
-        }
-        if (!$id_ban) {
-            $id_ban = 4; // Mặc định bàn 4 nếu không chỉ định
+        $qrToken = trim((string) ($request->input('qr_token') ?? $request->input('t') ?? ''));
+        if ($qrToken === '') {
+            return response()->json([
+                'status'  => 0,
+                'message' => 'Vui lòng quét mã QR hợp lệ tại bàn! Đường dẫn cũ theo số bàn (?ban=) không còn được hỗ trợ.',
+            ], 403);
         }
 
-        // Kiểm tra bàn hợp lệ
-        $banCheck = Ban::find($id_ban);
+        $banCheck = Ban::where('qr_token', $qrToken)->first();
         if (!$banCheck) {
             return response()->json([
                 'status'  => 0,
-                'message' => 'Bàn này không tồn tại trong hệ thống!'
-            ], 404);
+                'message' => 'Mã QR bàn không hợp lệ hoặc đã hết hiệu lực. Vui lòng quét lại mã QR mới tại bàn!',
+            ], 403);
         }
+
+        // Chống giả mạo: nếu client gửi kèm id_ban khác với bàn của qr_token -> chặn 403
+        if ($request->filled('id_ban') && (int) $request->input('id_ban') !== (int) $banCheck->id) {
+            return response()->json([
+                'status'  => 0,
+                'message' => 'Thông tin bàn không khớp với mã QR đã quét!',
+            ], 403);
+        }
+
+        $id_ban = $banCheck->id;
 
         $items = $request->input('items') ?? $request->json('items') ?? [];
         if (is_string($items)) {

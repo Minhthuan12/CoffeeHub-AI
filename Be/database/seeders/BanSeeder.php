@@ -9,7 +9,8 @@ class BanSeeder extends Seeder
 {
     public function run(): void
     {
-        DB::table('bans')->insert([
+        $now = now();
+        $rows = [
             // Tầng 1 (Khu vực ID = 1)
             ["id" => 1, "ten_ban" => "Bàn 1", "tinh_trang" => 0, "id_khu_vuc_ban" => 1],
             ["id" => 2, "ten_ban" => "Bàn 2", "tinh_trang" => 0, "id_khu_vuc_ban" => 1],
@@ -35,6 +36,14 @@ class BanSeeder extends Seeder
             ["id" => 18, "ten_ban" => "Bàn 18", "tinh_trang" => 0, "id_khu_vuc_ban" => 3],
             ["id" => 19, "ten_ban" => "Bàn 19", "tinh_trang" => 0, "id_khu_vuc_ban" => 3],
             ["id" => 20, "ten_ban" => "Bàn 20", "tinh_trang" => 0, "id_khu_vuc_ban" => 3],
-        ]);
+        ];
+
+        $rows = array_map(function ($row) use ($now) {
+            $row['qr_token'] = bin2hex(random_bytes(16));
+            $row['qr_token_created_at'] = $now;
+            return $row;
+        }, $rows);
+
+        DB::table('bans')->insert($rows);
     }
 }

@@ -170,7 +170,7 @@ $ban = Ban::first() ?: Ban::create(['ten_ban' => 'Bàn Test 99', 'id_khu_vuc' =>
 $sanPham = SanPham::first();
 
 $reqOrderGuest = Request::create('/api/orders/qr-create', 'POST', [
-    'id_ban'         => $ban->id,
+    'qr_token'       => $ban->qr_token,
     'payment_method' => 'VIETQR',
     'items'          => [
         [
@@ -203,7 +203,7 @@ echo "\n--- [7] ĐẶT MÓN QR: KHÁCH THÀNH VIÊN ĐÃ ĐĂNG NHẬP ---\n";
 Auth::guard('sanctum')->setUser($user);
 
 $reqOrderMember = Request::create('/api/orders/qr-create', 'POST', [
-    'id_ban'         => $ban->id,
+    'qr_token'       => $ban->qr_token,
     'payment_method' => 'VIETQR',
     'items'          => [
         [

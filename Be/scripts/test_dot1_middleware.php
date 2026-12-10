@@ -479,7 +479,7 @@ $spTest = SanPham::where('tinh_trang', 1)->first();
 if ($emptyBan && $spTest) {
     $origBanStatus = $emptyBan->tinh_trang;
     $qrCreate = httpCall('POST', "{$baseUrl}/orders/qr-create", [
-        'id_ban' => $emptyBan->id,
+        'qr_token' => $emptyBan->qr_token,
         'phuong_thuc' => 'VIETQR',
         'items' => [
             ['id_san_pham' => $spTest->id, 'so_luong' => 1],

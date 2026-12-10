@@ -19,6 +19,8 @@ class BanController extends Controller
                 'bans.ten_ban',
                 'bans.tinh_trang',
                 'bans.id_khu_vuc_ban',
+                'bans.qr_token',
+                'bans.qr_token_created_at',
                 'khu_vuc_bans.ten_khu_vuc'
             )->get();
 
@@ -33,6 +35,8 @@ class BanController extends Controller
             'ten_ban' => $request->ten_ban,
             'tinh_trang' => $request->tinh_trang,
             'id_khu_vuc_ban' => $request->id_khu_vuc_ban,
+            'qr_token' => bin2hex(random_bytes(16)),
+            'qr_token_created_at' => now(),
         ]);
 
         return response()->json([
@@ -105,6 +109,79 @@ class BanController extends Controller
 
         return response()->json([
             'data' => $data
+        ]);
+    }
+
+    /**
+     * Public: Tra cứu thông tin bàn bằng qr_token (UC06) - không lộ danh sách bàn để giả mạo
+     */
+    public function getByToken(string $token)
+    {
+        $ban = Ban::query()
+            ->join('khu_vuc_bans', 'bans.id_khu_vuc_ban', '=', 'khu_vuc_bans.id')
+            ->where('bans.qr_token', trim($token))
+            ->select(
+                'bans.id',
+                'bans.ten_ban',
+                'bans.qr_token',
+                'bans.qr_token_created_at',
+                'khu_vuc_bans.ten_khu_vuc'
+            )
+            ->first();
+
+        if (!$ban) {
+            return response()->json([
+                'status'  => 0,
+                'message' => 'Mã QR bàn không hợp lệ hoặc đã bị thu hồi. Vui lòng quét lại mã QR mới tại bàn!',
+            ], 403);
+        }
+
+        return response()->json([
+            'status' => 1,
+            'data'   => $ban,
+        ]);
+    }
+
+    /**
+     * Admin / Trưởng ca: Tạo lại qr_token mới cho 1 hoặc nhiều bàn (vô hiệu hóa mã QR cũ)
+     */
+    public function taoLaiQr(Request $request)
+    {
+        $ids = [];
+        if ($request->filled('ids') && is_array($request->ids)) {
+            $ids = array_map('intval', $request->ids);
+        } elseif ($request->filled('id')) {
+            $ids = [(int) $request->id];
+        }
+
+        if (empty($ids)) {
+            return response()->json([
+                'status'  => 0,
+                'message' => 'Vui lòng chọn ít nhất một bàn để tạo lại mã QR!',
+            ], 422);
+        }
+
+        $bans = Ban::whereIn('id', $ids)->get();
+        if ($bans->isEmpty()) {
+            return response()->json([
+                'status'  => 0,
+                'message' => 'Không tìm thấy bàn cần tạo lại QR!',
+            ], 404);
+        }
+
+        $now = now();
+        foreach ($bans as $ban) {
+            $ban->qr_token = bin2hex(random_bytes(16));
+            $ban->qr_token_created_at = $now;
+            $ban->save();
+        }
+
+        return response()->json([
+            'status'  => 1,
+            'message' => count($bans) > 1
+                ? 'Đã tạo lại mã QR cho ' . count($bans) . ' bàn!'
+                : "Đã tạo lại mã QR cho {$bans->first()->ten_ban}! Mã QR cũ đã bị vô hiệu hóa.",
+            'data'    => count($bans) === 1 ? $bans->first() : $bans,
         ]);
     }
 }

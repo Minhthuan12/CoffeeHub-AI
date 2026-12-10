@@ -177,6 +177,7 @@ class ChucNangSeeder extends Seeder
             ["id" => 133, "ten_chuc_nang" => "Tạo, cập nhật & gửi duyệt phiếu kiểm kê kho"],
             ["id" => 134, "ten_chuc_nang" => "Duyệt, từ chối & điều chỉnh tồn kho kiểm kê"],
             ["id" => 135, "ten_chuc_nang" => "Xem lịch sử biến động tồn kho"],
+            ["id" => 136, "ten_chuc_nang" => "Tạo lại & In mã QR bàn"],
         ]);
     }
 }

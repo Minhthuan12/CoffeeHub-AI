@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Models\AiChatSession;
 use App\Models\AiChatMessage;
 use App\Models\AiRecommendationLog;
+use App\Models\Ban;
 use App\Models\SanPham;
 use App\Services\AiBaristaService;
 use Carbon\Carbon;
@@ -25,7 +26,8 @@ class AiBaristaController extends Controller
      */
     public function createSession(Request $request)
     {
-        $tableId = $request->table_id ?? null;
+        $qrToken = trim((string) ($request->input('qr_token') ?? $request->input('t') ?? ''));
+        $tableId = $qrToken !== '' ? Ban::where('qr_token', $qrToken)->value('id') : null;
 
         $session = AiChatSession::create([
             'table_id'   => $tableId,
@@ -64,8 +66,10 @@ class AiBaristaController extends Controller
 
         $session = $request->session_id ? AiChatSession::find($request->session_id) : null;
         if (!$session) {
+            $qrToken = trim((string) ($request->input('qr_token') ?? $request->input('t') ?? ''));
+            $tableId = $qrToken !== '' ? Ban::where('qr_token', $qrToken)->value('id') : null;
             $session = AiChatSession::create([
-                'table_id'   => $request->table_id ?? null,
+                'table_id'   => $tableId,
                 'start_time' => Carbon::now(),
                 'status'     => 'active',
             ]);

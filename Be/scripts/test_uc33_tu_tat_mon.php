@@ -170,7 +170,7 @@ try {
 
     // Đặt đơn QR chứa spAuto, duyệt đơn -> hoàn thành pha chế qua KDS (trừ BOM)
     [$cQr, $dQr] = httpReq('POST', $baseUrl . '/orders/qr-create', [
-        'id_ban'     => $ban->id,
+        'qr_token'   => $ban->qr_token,
         'phuong_thuc'=> 'TIEN_MAT',
         'items'      => [['id_san_pham' => $spAuto->id, 'so_luong' => 1]],
     ]);
@@ -206,7 +206,7 @@ try {
     check($cPosList === 200 && !in_array($spAuto->id, $idsPos), '4b. POS /san-pham/get-data-active ẩn món đang tắt');
 
     [$cQrBlock, $dQrBlock] = httpReq('POST', $baseUrl . '/orders/qr-create', [
-        'id_ban'      => $ban->id,
+        'qr_token'    => $ban->qr_token,
         'phuong_thuc' => 'TIEN_MAT',
         'items'       => [['id_san_pham' => $spAuto->id, 'so_luong' => 1]],
     ]);

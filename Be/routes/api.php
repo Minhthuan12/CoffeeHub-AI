@@ -69,6 +69,7 @@ Route::prefix('khach-hang')->group(function () {
 Route::get('/menu/public', [SanPhamController::class, 'getDataActive']);
 Route::get('/menu/danh-muc', [DanhMucController::class, 'getData']);
 Route::get('/ban/public', [BanController::class, 'getBanTrangThai']);
+Route::get('/ban/by-token/{token}', [BanController::class, 'getByToken']);
 Route::get('/vietqr/config', [OrderApiController::class, 'getVietQrConfig']);
 
 // Quy trình Pay-First & Đặt món QR tại bàn
@@ -269,6 +270,7 @@ Route::prefix('admin')->group(function () {
         Route::post('/delete', [BanController::class, 'destroy'])->middleware('checkLogin:73');
         Route::post('/update', [BanController::class, 'update'])->middleware('checkLogin:74');
         Route::post('/change-status', [BanController::class, 'changeStatus'])->middleware('checkLogin:75');
+        Route::post('/tao-lai-qr', [BanController::class, 'taoLaiQr'])->middleware('checkLogin:136');
         Route::get('/ban-hang/get-data', [BanController::class, 'getBanTrangThai'])->middleware('checkLogin:109');
     });
 

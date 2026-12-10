@@ -26,8 +26,11 @@
       </div>
       <div class="col-12 col-lg-8">
         <div class="ch-card">
-          <div class="ch-card-header">
+          <div class="ch-card-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
             <div class="ch-card-title"><i class="fa-solid fa-list-ul"></i> Danh Sách Bàn <span class="ch-badge ch-badge-coffee ms-2">{{ list_ban.length }} bàn</span></div>
+            <button @click="openAllQrModal()" class="ch-btn ch-btn-info ch-btn-sm" data-bs-toggle="modal" data-bs-target="#qrPrintModal" :disabled="list_ban.length === 0">
+              <i class="fa-solid fa-qrcode me-1"></i> In tất cả QR bàn
+            </button>
           </div>
           <div class="ch-card-body" style="padding-top:12px;">
             <div class="ch-search-wrap mb-3" style="max-width:350px;">
@@ -64,7 +67,9 @@
                       </button>
                     </td>
                     <td style="text-align:center;">
-                      <div style="display:flex;gap:6px;justify-content:center;">
+                      <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;">
+                        <button @click="openSingleQrModal(value)" class="ch-btn ch-btn-ghost ch-btn-sm" data-bs-toggle="modal" data-bs-target="#qrPrintModal" title="Xem & In QR bàn"><i class="fa-solid fa-qrcode"></i></button>
+                        <button @click="regenerateQr(value)" class="ch-btn ch-btn-warning ch-btn-sm" title="Tạo lại mã QR (vô hiệu hóa mã cũ)"><i class="fa-solid fa-rotate"></i></button>
                         <button @click="Object.assign(edit_ban, value)" class="ch-btn ch-btn-info ch-btn-sm" data-bs-toggle="modal" data-bs-target="#editBanModal"><i class="fa-solid fa-pen-to-square"></i></button>
                         <button @click="Object.assign(delete_ban, value)" class="ch-btn ch-btn-danger ch-btn-sm" data-bs-toggle="modal" data-bs-target="#deleteTableModal"><i class="fa-solid fa-trash"></i></button>
                       </div>
@@ -111,11 +116,47 @@
         </div>
       </div>
     </div>
+
+    <div class="modal fade ch-modal" id="qrPrintModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title"><i class="fa-solid fa-qrcode me-2"></i>In Mã QR Bàn ({{ qr_cards.length }} bàn)</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <div v-if="qr_loading" class="text-center py-4 text-muted">Đang tạo mã QR...</div>
+            <div v-else class="row g-3 justify-content-center">
+              <div v-for="card in qr_cards" :key="card.id" :class="qr_cards.length === 1 ? 'col-12 col-sm-7' : 'col-12 col-sm-6 col-md-4'">
+                <div class="p-3 border rounded-3 text-center bg-white shadow-sm h-100 d-flex flex-column justify-content-between">
+                  <div>
+                    <div class="fw-bold fs-5 text-dark">{{ card.ten_ban }}</div>
+                    <div class="small text-muted mb-2">{{ card.ten_khu_vuc }}</div>
+                    <img v-if="card.qr_data_url" :src="card.qr_data_url" alt="QR Code" style="width:170px;height:170px;object-fit:contain;" class="mx-auto d-block" />
+                  </div>
+                  <div class="mt-2">
+                    <div class="small fw-semibold text-amber">Quét mã QR để xem menu & gọi món tại bàn</div>
+                    <div class="text-muted" style="font-size:10px;word-break:break-all;">{{ card.qr_url }}</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="ch-btn ch-btn-ghost" data-bs-dismiss="modal">Đóng</button>
+            <button @click="printQrSheet()" class="ch-btn ch-btn-primary" :disabled="qr_cards.length === 0 || qr_loading">
+              <i class="fa-solid fa-print me-1"></i> In mã QR
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script>
 import axios from 'axios';
+import QRCode from 'qrcode';
 export default {
   name: 'BanComponent',
   data() {
@@ -125,7 +166,9 @@ export default {
       key_search: '',
       add_ban: { id_khu_vuc_ban: '', ten_ban: '', tinh_trang: 1 },
       edit_ban: {},
-      delete_ban: {}
+      delete_ban: {},
+      qr_cards: [],
+      qr_loading: false,
     }
   },
   computed: {
@@ -136,6 +179,75 @@ export default {
   },
   mounted() { this.loadDataBan(); this.loadKhuVuc(); },
   methods: {
+    buildQrUrl(token) {
+      return `${window.location.origin}/menu?t=${encodeURIComponent(token || '')}`;
+    },
+    async buildQrCards(bans) {
+      this.qr_loading = true;
+      try {
+        const cards = [];
+        for (const b of bans) {
+          const url = this.buildQrUrl(b.qr_token);
+          const dataUrl = b.qr_token ? await QRCode.toDataURL(url, { width: 220, margin: 2 }) : '';
+          cards.push({
+            id: b.id,
+            ten_ban: b.ten_ban,
+            ten_khu_vuc: b.ten_khu_vuc || '',
+            qr_url: url,
+            qr_data_url: dataUrl,
+          });
+        }
+        this.qr_cards = cards;
+      } finally {
+        this.qr_loading = false;
+      }
+    },
+    openSingleQrModal(ban) {
+      this.buildQrCards([ban]);
+    },
+    openAllQrModal() {
+      this.buildQrCards(this.list_ban_loc.length ? this.list_ban_loc : this.list_ban);
+    },
+    regenerateQr(ban) {
+      if (!confirm(`Tạo lại mã QR mới cho ${ban.ten_ban}? Mã QR cũ đang dán tại bàn sẽ mất hiệu lực.`)) return;
+      axios.post('http://127.0.0.1:8000/api/admin/ban/tao-lai-qr', { id: ban.id }, { headers: { 'Authorization': `Bearer ${localStorage.getItem('xs')}` } })
+        .then(res => {
+          if (res.data.status == 1) {
+            this.$toast.success(res.data.message);
+            this.loadDataBan();
+          } else {
+            this.$toast.error(res.data.message || 'Không thể tạo lại mã QR!');
+          }
+        })
+        .catch(err => { this.$toast.error(err.response?.data?.message || 'Bạn không có quyền tạo lại mã QR!'); });
+    },
+    printQrSheet() {
+      const win = window.open('', '_blank', 'width=900,height=700');
+      if (!win) return;
+      const cardsHtml = this.qr_cards.map(c => `
+        <div class="card">
+          <h3>${c.ten_ban}</h3>
+          <div class="zone">${c.ten_khu_vuc}</div>
+          <img src="${c.qr_data_url}" alt="QR ${c.ten_ban}" />
+          <p>Quét mã QR để xem menu & gọi món tại bàn</p>
+        </div>
+      `).join('');
+      win.document.write(`
+        <html><head><title>In Mã QR Bàn - CoffeeHub</title>
+        <style>
+          body{font-family:Arial,sans-serif;padding:20px;margin:0;}
+          .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;}
+          .card{border:1px solid #d1d5db;border-radius:12px;padding:16px;text-align:center;page-break-inside:avoid;}
+          .card h3{margin:0 0 4px;font-size:18px;}
+          .zone{font-size:12px;color:#6b7280;margin-bottom:8px;}
+          .card img{width:170px;height:170px;}
+          .card p{font-size:12px;color:#92400e;font-weight:600;margin:8px 0 0;}
+        </style></head><body><div class="grid">${cardsHtml}</div></body></html>
+      `);
+      win.document.close();
+      win.focus();
+      setTimeout(() => win.print(), 250);
+    },
     loadDataBan() {
       axios.get('http://127.0.0.1:8000/api/admin/ban/get-data', { headers: { 'Authorization': `Bearer ${localStorage.getItem('xs')}` } }).then(res => { this.list_ban = res.data.data; });
     },
