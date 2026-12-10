@@ -70,8 +70,9 @@ class ChiTietHoaDonController extends Controller
             $hoaDon = HoaDon::find($id_hoa_don);
             if ($hoaDon) {
                 $tong_tien = ChiTietHoaDon::where('id_hoa_don', $hoaDon->id)
+                    ->where('tinh_trang', '!=', ChiTietHoaDon::TRANG_THAI_DA_HUY)
                     ->select(DB::raw('SUM(so_luong * don_gia) as tong'))
-                    ->value('tong');
+                    ->value('tong') ?? 0;
 
                 $hoaDon->update([
                     'tien_truoc_giam' => $tong_tien,
@@ -108,8 +109,9 @@ class ChiTietHoaDonController extends Controller
             $hoaDon = HoaDon::find($item->id_hoa_don);
             if ($hoaDon) {
                 $tong_tien = ChiTietHoaDon::where('id_hoa_don', $hoaDon->id)
+                    ->where('tinh_trang', '!=', ChiTietHoaDon::TRANG_THAI_DA_HUY)
                     ->select(DB::raw('SUM(so_luong * don_gia) as tong'))
-                    ->value('tong');
+                    ->value('tong') ?? 0;
 
                 $hoaDon->update([
                     'tien_truoc_giam' => $tong_tien,
@@ -166,7 +168,8 @@ class ChiTietHoaDonController extends Controller
             ->join('san_phams', 'chi_tiet_hoa_dons.id_san_pham', 'san_phams.id')
             ->select(
                 'chi_tiet_hoa_dons.*',
-                'san_phams.ten_san_pham'
+                'san_phams.ten_san_pham',
+                DB::raw('(SELECT COUNT(*) FROM yeu_cau_huy_mons WHERE yeu_cau_huy_mons.id_chi_tiet_hoa_don = chi_tiet_hoa_dons.id AND yeu_cau_huy_mons.trang_thai = 0) > 0 as cho_huy')
             )
             ->where('hoa_dons.id_ban', $id)
             ->where('hoa_dons.tinh_trang', 0)
@@ -237,8 +240,9 @@ class ChiTietHoaDonController extends Controller
         }
 
         $tong_tien = ChiTietHoaDon::where('id_hoa_don', $check->id)
+            ->where('tinh_trang', '!=', ChiTietHoaDon::TRANG_THAI_DA_HUY)
             ->select(DB::raw('SUM(so_luong * don_gia) as tong'))
-            ->value('tong');
+            ->value('tong') ?? 0;
         $check->update([
             'tien_truoc_giam' => $tong_tien,
             'tong_tien'       => $tong_tien
@@ -263,7 +267,8 @@ class ChiTietHoaDonController extends Controller
                 'chi_tiet_hoa_dons.id',
                 'chi_tiet_hoa_dons.tinh_trang',
                 'chi_tiet_hoa_dons.created_at',
-                'chi_tiet_hoa_dons.updated_at'
+                'chi_tiet_hoa_dons.updated_at',
+                DB::raw('(SELECT COUNT(*) FROM yeu_cau_huy_mons WHERE yeu_cau_huy_mons.id_chi_tiet_hoa_don = chi_tiet_hoa_dons.id AND yeu_cau_huy_mons.trang_thai = 0) > 0 as cho_huy')
             )
             ->where(function($query) {
                 // Món đang chế biến (1): hiển thị cho cả hóa đơn đã thanh toán Pay-First (1) lẫn chưa thanh toán (0)

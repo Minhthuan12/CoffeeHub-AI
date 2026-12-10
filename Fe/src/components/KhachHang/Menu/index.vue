@@ -793,9 +793,9 @@
                 </div>
                 <span
                   class="badge rounded-pill"
-                  :class="it.tinh_trang == 2 ? 'bg-success' : (it.tinh_trang == 1 ? 'bg-warning text-dark' : 'bg-secondary')"
+                  :class="it.tinh_trang == 3 ? 'bg-danger' : (it.tinh_trang == 2 ? 'bg-success' : (it.tinh_trang == 1 ? 'bg-warning text-dark' : 'bg-secondary'))"
                 >
-                  {{ it.tinh_trang == 2 ? 'Đã xong' : (it.tinh_trang == 1 ? 'Đang pha' : 'Chờ duyệt') }}
+                  {{ it.tinh_trang == 3 ? 'Đã hủy' : (it.tinh_trang == 2 ? 'Đã xong' : (it.tinh_trang == 1 ? 'Đang pha' : 'Chờ duyệt')) }}
                 </span>
               </div>
             </div>
@@ -1244,8 +1244,9 @@
                     class="d-flex justify-content-between align-items-start smaller"
                   >
                     <div class="flex-grow-1">
-                      <span class="fw-semibold text-dark">{{ it.ten_san_pham }}</span>
+                      <span class="fw-semibold text-dark" :class="{ 'text-decoration-line-through text-muted': it.tinh_trang == 3 }">{{ it.ten_san_pham }}</span>
                       <span class="text-muted"> x{{ it.so_luong }}</span>
+                      <span v-if="it.tinh_trang == 3" class="badge bg-danger ms-1" style="font-size:10px;">Đã hủy</span>
                       <div v-if="it.tuy_chon && formatTuyChon(it.tuy_chon)" class="text-muted smaller">
                         {{ formatTuyChon(it.tuy_chon) }}
                       </div>

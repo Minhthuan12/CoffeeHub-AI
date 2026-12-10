@@ -1,7 +1,21 @@
 <template>
     <div>
         <div class="container-fluid">
-            <div class="row ">
+            <ul class="nav nav-pills mb-3 gap-2">
+                <li class="nav-item">
+                    <button class="nav-link fw-semibold" :class="{ active: activeTab === 'HOA_DON' }" @click="activeTab = 'HOA_DON'">
+                        <i class="fa-solid fa-file-invoice-dollar me-1"></i>Danh sách Hóa đơn
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link fw-semibold position-relative" :class="{ active: activeTab === 'HUY_MON' }" @click="activeTab = 'HUY_MON'; loadLichSuHuyMon()">
+                        <i class="fa-solid fa-ban me-1"></i>Lịch sử hủy món (UC29)
+                        <span v-if="pendingCancelCount > 0" class="badge bg-danger ms-1">{{ pendingCancelCount }}</span>
+                    </button>
+                </li>
+            </ul>
+
+            <div v-if="activeTab === 'HOA_DON'" class="row ">
                 <!-- BẢNG BÊN TRÁI (DANH SÁCH HÓA ĐƠN) -->
                 <div class="col-lg-8 col-md-12">
                     <div class="card rounded-3 border-top border-0 border-3 border-info shadow-sm">
@@ -135,9 +149,12 @@
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        <tr v-for="(value, index) in list_chi_tiet" :key="index" class="align-middle">
+                                        <tr v-for="(value, index) in list_chi_tiet" :key="index" class="align-middle" :class="{ 'table-danger text-muted': value.tinh_trang == 3 }">
                                             <td class="text-center">{{ index + 1 }}</td>
-                                            <td><b>{{ value.ten_san_pham }}</b></td>
+                                            <td>
+                                                <b :class="{ 'text-decoration-line-through': value.tinh_trang == 3 }">{{ value.ten_san_pham }}</b>
+                                                <span v-if="value.tinh_trang == 3" class="badge bg-danger ms-1">Đã hủy</span>
+                                            </td>
                                             <td class="text-center">{{ value.kich_thuoc }}</td>
                                             <td class="text-center text-primary fw-bold">{{ value.so_luong }}</td>
                                             <td class="text-end">{{ formatPrice(value.don_gia) }}</td>
@@ -203,6 +220,78 @@
                     </div>
                 </div>
             </div>
+
+            <!-- TAB 2: LỊCH SỬ HỦY MÓN (UC29) -->
+            <div v-if="activeTab === 'HUY_MON'" class="card rounded-3 border-top border-0 border-3 border-danger shadow-sm">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center py-2">
+                    <h6 class="mb-0 fw-bold text-danger"><i class="fa-solid fa-ban me-2"></i>Lịch sử & Yêu cầu hủy món sau khi gửi bếp</h6>
+                    <button class="btn btn-sm btn-outline-primary" @click="loadLichSuHuyMon()"><i class="fa-solid fa-rotate me-1"></i>Làm mới</button>
+                </div>
+                <div class="card-body table-responsive">
+                    <table class="table table-bordered table-hover table-sm align-middle mb-0">
+                        <thead class="table-light text-center">
+                            <tr>
+                                <th>#</th>
+                                <th>Hóa đơn / Bàn</th>
+                                <th>Món / SL hủy</th>
+                                <th>Thành tiền hủy</th>
+                                <th>Lý do</th>
+                                <th>Người yêu cầu</th>
+                                <th>Trạng thái</th>
+                                <th>Hoàn tiền / Phiên ca</th>
+                                <th v-if="canApproveCancel">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="(yc, idx) in list_huy_mon" :key="yc.id">
+                                <td class="text-center">{{ idx + 1 }}</td>
+                                <td>
+                                    <div class="fw-bold">{{ yc.ma_hoa_don }}</div>
+                                    <div class="small text-muted">{{ yc.ten_ban || 'N/A' }}</div>
+                                </td>
+                                <td>
+                                    <div class="fw-semibold">{{ yc.ten_san_pham }}</div>
+                                    <div class="small text-danger fw-bold">Hủy: x{{ yc.so_luong_huy }}</div>
+                                </td>
+                                <td class="text-end fw-bold text-danger">{{ formatPrice(yc.thanh_tien_huy) }}đ</td>
+                                <td style="max-width:220px;white-space:normal;">
+                                    <div>{{ yc.ly_do }}</div>
+                                    <div v-if="yc.ly_do_tu_choi" class="small text-danger mt-1">Từ chối: {{ yc.ly_do_tu_choi }}</div>
+                                </td>
+                                <td>
+                                    <div>{{ yc.ten_nguoi_yeu_cau }}</div>
+                                    <div class="small text-muted">{{ formatDateTime(yc.created_at) }}</div>
+                                </td>
+                                <td class="text-center">
+                                    <span v-if="yc.trang_thai === 0" class="badge bg-warning text-dark">Chờ duyệt</span>
+                                    <span v-else-if="yc.trang_thai === 1" class="badge bg-success">Đã duyệt</span>
+                                    <span v-else class="badge bg-secondary">Từ chối</span>
+                                    <div v-if="yc.ten_nguoi_duyet" class="small text-muted mt-1">{{ yc.ten_nguoi_duyet }}</div>
+                                </td>
+                                <td class="small">
+                                    <div v-if="yc.trang_thai === 1">
+                                        <span v-if="yc.hinh_thuc_hoan === 1" class="badge bg-danger-subtle text-danger">Hoàn tiền mặt: {{ formatPrice(yc.so_tien_hoan) }}đ</span>
+                                        <span v-else-if="yc.hinh_thuc_hoan === 2" class="badge bg-info-subtle text-info">Hoàn CK: {{ formatPrice(yc.so_tien_hoan) }}đ</span>
+                                        <span v-else class="text-muted">Chưa thanh toán (cập nhật tổng)</span>
+                                        <div v-if="yc.ma_phien_ca" class="text-muted">Ca: {{ yc.ma_phien_ca }}</div>
+                                    </div>
+                                    <span v-else class="text-muted">-</span>
+                                </td>
+                                <td v-if="canApproveCancel" class="text-center text-nowrap">
+                                    <div v-if="yc.trang_thai === 0" class="d-flex gap-1 justify-content-center">
+                                        <button class="btn btn-success btn-sm py-0" @click="duyetHuyMon(yc)">Duyệt</button>
+                                        <button class="btn btn-outline-danger btn-sm py-0" @click="tuChoiHuyMon(yc)">Từ chối</button>
+                                    </div>
+                                    <span v-else class="text-muted small">Đã xử lý</span>
+                                </td>
+                            </tr>
+                            <tr v-if="list_huy_mon.length === 0">
+                                <td :colspan="canApproveCancel ? 9 : 8" class="text-center text-muted py-3">Chưa có lịch sử yêu cầu hủy món nào.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </div>
 
         <div class="modal fade" id="deleteModal" tabindex="-1">
@@ -239,6 +328,10 @@ import axios from 'axios';
 export default {
     data() {
         return {
+            activeTab: 'HOA_DON',
+            list_huy_mon: [],
+            pendingCancelCount: 0,
+            canApproveCancel: false,
             list_hoa_don: [],
             list_chi_tiet: [],
             list_thong_tin_hoa_don_chi_tiet: {},
@@ -251,6 +344,7 @@ export default {
     },
     mounted() {
         this.loadDataHoaDon();
+        this.loadLichSuHuyMon();
     },
     computed: {
         filteredHoaDon() {
@@ -347,6 +441,55 @@ export default {
             const min = String(date.getMinutes()).padStart(2, '0');
             const sec = String(date.getSeconds()).padStart(2, '0');
             return `${d}/${m}/${y} ${h}:${min}:${sec}`;
+        },
+        loadLichSuHuyMon() {
+            axios.get('http://127.0.0.1:8000/api/admin/huy-mon/get-data', {
+                headers: { 'Authorization': `Bearer ${localStorage.getItem('xs')}` }
+            }).then(res => {
+                if (res.data?.status === 1) {
+                    this.list_huy_mon = res.data.data || [];
+                    this.pendingCancelCount = Number(res.data.pending_count || 0);
+                    this.canApproveCancel = Boolean(res.data.can_approve);
+                }
+            }).catch(() => {});
+        },
+        duyetHuyMon(yc) {
+            let hinhThucHoan = 0;
+            if (Number(yc.hoa_don_tinh_trang) === 1) {
+                const choice = window.prompt('Hóa đơn ĐÃ THANH TOÁN. Nhập 1 để hoàn TIỀN MẶT, hoặc 2 để hoàn CHUYỂN KHOẢN:', '1');
+                if (choice === null) return;
+                hinhThucHoan = Number(choice) === 2 ? 2 : 1;
+            }
+            axios.post('http://127.0.0.1:8000/api/admin/huy-mon/duyet', { id: yc.id, hinh_thuc_hoan: hinhThucHoan }, {
+                headers: { 'Authorization': `Bearer ${localStorage.getItem('xs')}` }
+            }).then(res => {
+                if (res.data.status == 1) {
+                    this.$toast.success(res.data.message);
+                } else {
+                    this.$toast.error(res.data.message);
+                }
+                this.loadLichSuHuyMon();
+                this.loadDataHoaDon();
+            }).catch(err => {
+                this.$toast.error(err.response?.data?.message || 'Không thể duyệt hủy món!');
+                this.loadLichSuHuyMon();
+            });
+        },
+        tuChoiHuyMon(yc) {
+            const lyDo = window.prompt('Nhập lý do từ chối yêu cầu hủy món:', 'Bếp đã bắt đầu làm');
+            if (!lyDo || !lyDo.trim()) return;
+            axios.post('http://127.0.0.1:8000/api/admin/huy-mon/tu-choi', { id: yc.id, ly_do_tu_choi: lyDo.trim() }, {
+                headers: { 'Authorization': `Bearer ${localStorage.getItem('xs')}` }
+            }).then(res => {
+                if (res.data.status == 1) {
+                    this.$toast.success(res.data.message);
+                } else {
+                    this.$toast.error(res.data.message);
+                }
+                this.loadLichSuHuyMon();
+            }).catch(err => {
+                this.$toast.error(err.response?.data?.message || 'Không thể từ chối!');
+            });
         },
     }
 }

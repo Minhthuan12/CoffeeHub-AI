@@ -36,6 +36,9 @@
                                             <td class="align-middle fw-bold text-primary">{{ value.ten_ban }}</td>
                                             <td class="align-middle text-start ps-3" style="max-width: 250px; word-break: break-word; white-space: normal;">
                                                 <b>{{ value.ten_san_pham }}</b>
+                                                <span v-if="value.cho_huy" class="badge bg-warning text-dark ms-1">
+                                                    <i class="fa-solid fa-ban me-1"></i>Đang chờ hủy
+                                                </span>
                                                 <i v-if="getWaitLevel(value.created_at) === 'danger'"
                                                     class="fa-solid fa-triangle-exclamation text-danger ms-1"
                                                     title="Món này đang chờ quá lâu!"></i>

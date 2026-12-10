@@ -26,6 +26,7 @@ use App\Http\Controllers\ThongKeController;
 use App\Http\Controllers\PhienCaController;
 use App\Http\Controllers\PhieuXuatKhoController;
 use App\Http\Controllers\KiemKeKhoController;
+use App\Http\Controllers\HuyMonController;
 use App\Http\Controllers\KhachHangAuthController;
 use App\Http\Controllers\CaLamViecController;
 use App\Http\Controllers\PhanCongCaLamController;
@@ -320,6 +321,14 @@ Route::prefix('admin')->group(function () {
         Route::post('/delete', [ChiTietHoaDonController::class, 'destroy'])->middleware('checkLogin:92');
         Route::get('/bep-che-bien', [ChiTietHoaDonController::class, 'bepCheBien'])->middleware('checkLogin:114');
         Route::post('/xong-mon', [ChiTietHoaDonController::class, 'xongMon'])->middleware('checkLogin:115');
+    });
+
+    // Hủy món sau khi gửi bếp (UC29)
+    Route::prefix('huy-mon')->group(function () {
+        Route::get('/get-data', [HuyMonController::class, 'getData'])->middleware('checkLogin:138,139');
+        Route::post('/yeu-cau', [HuyMonController::class, 'yeuCau'])->middleware('checkLogin:138');
+        Route::post('/duyet', [HuyMonController::class, 'duyet'])->middleware('checkLogin:139');
+        Route::post('/tu-choi', [HuyMonController::class, 'tuChoi'])->middleware('checkLogin:139');
     });
 
     // Thống kê & Báo cáo Dashboard

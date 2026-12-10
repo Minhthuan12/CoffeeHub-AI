@@ -235,6 +235,7 @@ class HoaDonController extends Controller
         $thongTinChiTietHoaDon = ChiTietHoaDon::join('san_phams', 'chi_tiet_hoa_dons.id_san_pham', 'san_phams.id')
             ->select('san_phams.ten_san_pham', 'chi_tiet_hoa_dons.so_luong', 'chi_tiet_hoa_dons.don_gia', 'chi_tiet_hoa_dons.tuy_chon', 'chi_tiet_hoa_dons.ghi_chu')
             ->where('chi_tiet_hoa_dons.id_hoa_don', $id_hoa_don)
+            ->where('chi_tiet_hoa_dons.tinh_trang', '!=', ChiTietHoaDon::TRANG_THAI_DA_HUY)
             ->get();
         return response()->json([
             'hoa_don'                    => $hoaDon,
@@ -276,6 +277,7 @@ class HoaDonController extends Controller
                 if ($khachHang && $khachHang->email) {
                     $chiTiet = ChiTietHoaDon::where('id_hoa_don', $hoaDon->id)
                         ->join('san_phams', 'chi_tiet_hoa_dons.id_san_pham', '=', 'san_phams.id')
+                        ->where('chi_tiet_hoa_dons.tinh_trang', '!=', ChiTietHoaDon::TRANG_THAI_DA_HUY)
                         ->select('chi_tiet_hoa_dons.so_luong', 'chi_tiet_hoa_dons.don_gia', 'san_phams.ten_san_pham')
                         ->get()
                         ->toArray();
@@ -332,6 +334,7 @@ class HoaDonController extends Controller
             $phuongThuc = $request->phuong_thuc_thanh_toan ?? ($hoaDon->phuong_thuc_thanh_toan ?? 1);
 
             $tong_tien_mon = ChiTietHoaDon::where('id_hoa_don', $hoaDon->id)
+                ->where('tinh_trang', '!=', ChiTietHoaDon::TRANG_THAI_DA_HUY)
                 ->select(DB::raw('SUM(so_luong * don_gia) as tong'))
                 ->value('tong') ?? 0;
             $so_tien_giam = $hoaDon->so_tien_giam ?? 0;
@@ -362,6 +365,7 @@ class HoaDonController extends Controller
             if ($khachHang && $khachHang->email) {
                 $chiTiet = ChiTietHoaDon::where('id_hoa_don', $hoaDon->id)
                     ->join('san_phams', 'chi_tiet_hoa_dons.id_san_pham', '=', 'san_phams.id')
+                    ->where('chi_tiet_hoa_dons.tinh_trang', '!=', ChiTietHoaDon::TRANG_THAI_DA_HUY)
                     ->select('chi_tiet_hoa_dons.so_luong', 'chi_tiet_hoa_dons.don_gia', 'san_phams.ten_san_pham')
                     ->get()
                     ->toArray();

@@ -116,6 +116,7 @@ class GiaoDichController extends Controller
                     if ($khachHang && $khachHang->email) {
                         $chiTiet = ChiTietHoaDon::where('id_hoa_don', $hoaDon->id)
                             ->join('san_phams', 'chi_tiet_hoa_dons.id_san_pham', '=', 'san_phams.id')
+                            ->where('chi_tiet_hoa_dons.tinh_trang', '!=', ChiTietHoaDon::TRANG_THAI_DA_HUY)
                             ->select('chi_tiet_hoa_dons.so_luong', 'chi_tiet_hoa_dons.don_gia', 'san_phams.ten_san_pham')
                             ->get()
                             ->toArray();

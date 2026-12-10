@@ -140,10 +140,14 @@
             <div class="section-title">5. ĐỐI SOÁT TIỀN MẶT CUỐI CA</div>
             <div class="stat-box settlement-box">
                 <div class="stat-row">
+                    <span>Hoàn tiền hủy món (tiền mặt):</span>
+                    <span class="stat-number text-danger">-{{ formatVND(phien_ca?.hoan_tien_huy_mon || 0) }} đ</span>
+                </div>
+                <div class="stat-row">
                     <span>Tiền mặt lý thuyết két có:</span>
                     <span class="stat-number">{{ formatVND(phien_ca?.tien_mat_he_thong) }} đ</span>
                 </div>
-                <div class="stat-hint text-muted">(Tiền đầu ca + Tiền mặt thu được)</div>
+                <div class="stat-hint text-muted">(Tiền đầu ca + Tiền mặt thu - Hoàn tiền hủy món)</div>
 
                 <div class="stat-row mt-1">
                     <span class="fw-bold">Tiền mặt thực tế đếm được:</span>

@@ -179,6 +179,8 @@ class ChucNangSeeder extends Seeder
             ["id" => 135, "ten_chuc_nang" => "Xem lịch sử biến động tồn kho"],
             ["id" => 136, "ten_chuc_nang" => "Tạo lại & In mã QR bàn"],
             ["id" => 137, "ten_chuc_nang" => "Mở khóa đăng nhập nhân viên"],
+            ["id" => 138, "ten_chuc_nang" => "Yêu cầu hủy món sau khi gửi bếp"],
+            ["id" => 139, "ten_chuc_nang" => "Duyệt / Từ chối yêu cầu hủy món"],
         ]);
     }
 }

@@ -23,6 +23,17 @@
                         {{ pendingQrOrders.length }}
                     </span>
                 </button>
+                <button
+                    type="button"
+                    class="custom-tab-btn position-relative"
+                    :class="{ 'active': activeTab === 'CANCEL_QUEUE' }"
+                    @click="activeTab = 'CANCEL_QUEUE'; fetchCancelRequests()"
+                >
+                    <i class="fa-solid fa-ban me-2"></i>Hủy Món (UC29)
+                    <span v-if="pendingCancelCount > 0" class="pulse-badge-danger ms-2">
+                        {{ pendingCancelCount }}
+                    </span>
+                </button>
             </div>
 
             <div class="d-flex align-items-center gap-2">
@@ -244,36 +255,44 @@
                                 <tr v-for="(val, index) in list_mon_chi_tiet" :key="index">
                                     <td class="small">{{ index + 1 }}</td>
                                     <td class="text-start small" style="max-width: 180px; word-break: break-word; white-space: normal;">
-                                        <div class="fw-bold">{{ val.ten_san_pham }}</div>
+                                        <div class="fw-bold" :class="{ 'text-decoration-line-through text-muted': val.tinh_trang === 3 }">{{ val.ten_san_pham }}</div>
                                         <div v-if="val.tuy_chon" class="d-flex flex-wrap gap-1 mt-1">
                                             <span v-for="b in getBadges(val.tuy_chon)" :key="b.text" class="badge" :class="b.class" style="font-size: 10px; font-weight: 500; padding: 2px 5px;">
                                                 {{ b.text }}
                                             </span>
                                         </div>
-                                        <div class="mt-1">
+                                        <div class="mt-1 d-flex flex-wrap gap-1">
                                             <span v-if="val.tinh_trang === 0" class="badge bg-secondary">Chưa gửi</span>
                                             <span v-else-if="val.tinh_trang === 1" class="badge bg-warning text-dark">Đang pha chế</span>
                                             <span v-else-if="val.tinh_trang === 2" class="badge bg-success"><i class="fa-solid fa-check me-1"></i>Đã xong</span>
+                                            <span v-else-if="val.tinh_trang === 3" class="badge bg-danger">Đã hủy</span>
+                                            <span v-if="val.cho_huy" class="badge bg-info text-dark">Đang chờ hủy</span>
                                         </div>
                                     </td>
                                     <td class="text-start text-muted small" style="max-width: 120px; word-break: break-word; white-space: normal;">
                                         {{ formatGhiChu(val) }}
                                     </td>
-                                    <td class="fw-bold">{{ val.so_luong }}</td>
+                                    <td class="fw-bold" :class="{ 'text-decoration-line-through text-muted': val.tinh_trang === 3 }">{{ val.so_luong }}</td>
                                     <td class="text-end fw-bold small">{{ formatVND(val.don_gia) }}đ</td>
-                                    <td class="text-end text-primary fw-bold small">{{ formatVND(val.so_luong *
+                                    <td class="text-end text-primary fw-bold small" :class="{ 'text-decoration-line-through text-muted': val.tinh_trang === 3 }">{{ formatVND(val.so_luong *
                                         val.don_gia) }}đ</td>
                                     <td class="text-center">
-                                        <div class="d-flex justify-content-around">
-                                            <button v-on:click="Object.assign(mon_edit, val)"
-                                                class="btn btn-outline-primary btn-sm me-2" type="button"
-                                                data-bs-toggle="modal" data-bs-target="#suaMonModal">
-                                                <i class="ms-2 fa-regular fa-pen-to-square"></i>
+                                        <div class="d-flex justify-content-center gap-1 flex-wrap">
+                                            <button v-if="val.tinh_trang === 0" v-on:click="Object.assign(mon_edit, val)"
+                                                class="btn btn-outline-primary btn-sm" type="button"
+                                                data-bs-toggle="modal" data-bs-target="#suaMonModal" title="Sửa số lượng">
+                                                <i class="fa-regular fa-pen-to-square"></i>
                                             </button>
-                                            <button v-on:click="Object.assign(mon_delete, val)"
+                                            <button v-if="val.tinh_trang === 0" v-on:click="Object.assign(mon_delete, val)"
                                                 class="btn btn-outline-danger btn-sm" type="button"
-                                                data-bs-toggle="modal" data-bs-target="#xoaMonModal">
-                                                <i class="ms-2 fa-regular fa-trash-can"></i>
+                                                data-bs-toggle="modal" data-bs-target="#xoaMonModal" title="Xóa món chưa gửi">
+                                                <i class="fa-regular fa-trash-can"></i>
+                                            </button>
+                                            <button v-if="(val.tinh_trang === 0 || val.tinh_trang === 1) && !val.cho_huy"
+                                                v-on:click="openCancelItemModal(val)"
+                                                class="btn btn-outline-warning btn-sm text-dark" type="button"
+                                                data-bs-toggle="modal" data-bs-target="#huyMonModal" title="Yêu cầu hủy món">
+                                                <i class="fa-solid fa-ban"></i>
                                             </button>
                                         </div>
                                     </td>
@@ -335,7 +354,7 @@
                                     <span class="fw-bold text-muted small text-nowrap" style="width:62px">Tổng tiền
                                     </span>
                                     <input type="text" class="form-control form-control-sm text-end fw-bold"
-                                        :value="formatVND(list_mon_chi_tiet.reduce((sum, val) => sum + val.so_luong * val.don_gia, 0)) + 'đ'">
+                                        :value="formatVND(list_mon_chi_tiet.filter(v => v.tinh_trang !== 3).reduce((sum, val) => sum + val.so_luong * val.don_gia, 0)) + 'đ'">
                                 </div>
                                 <div class="d-flex align-items-center gap-1">
                                     <span class="fw-bold text-muted small text-nowrap" style="width:62px">Giảm
@@ -589,6 +608,84 @@
             </div>
         </div>
 
+        <!-- MÀN HÌNH 3: QUẢN LÝ DUYỆT YÊU CẦU HỦY MÓN (UC29) -->
+        <div v-else-if="activeTab === 'CANCEL_QUEUE'" class="flex-grow-1 p-3 overflow-auto" style="background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);">
+            <div class="card border-0 shadow-sm rounded-4">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center py-3 rounded-top-4">
+                    <div>
+                        <h5 class="mb-0 fw-bold text-danger"><i class="fa-solid fa-ban me-2"></i>Danh sách Yêu Cầu Hủy Món (UC29)</h5>
+                        <small class="text-muted">Thu ngân/Phục vụ tạo yêu cầu; Quản lý/Trưởng ca duyệt hoặc từ chối (tự từ chối nếu bếp đã làm xong).</small>
+                    </div>
+                    <button class="btn btn-sm btn-outline-primary rounded-pill px-3" @click="fetchCancelRequests">
+                        <i class="fa-solid fa-rotate me-1"></i>Làm mới
+                    </button>
+                </div>
+                <div class="card-body table-responsive p-3">
+                    <table class="table table-bordered table-hover table-sm align-middle mb-0">
+                        <thead class="table-light text-center">
+                            <tr>
+                                <th>#</th>
+                                <th>Hóa đơn / Bàn</th>
+                                <th>Món / SL hủy</th>
+                                <th>Tiền hủy</th>
+                                <th>Lý do hủy</th>
+                                <th>Người yêu cầu</th>
+                                <th>Trạng thái</th>
+                                <th>Hoàn tiền</th>
+                                <th v-if="canApproveCancel">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="(yc, idx) in listCancelRequests" :key="yc.id">
+                                <td class="text-center">{{ idx + 1 }}</td>
+                                <td>
+                                    <div class="fw-bold">{{ yc.ma_hoa_don }}</div>
+                                    <div class="small text-muted">{{ yc.ten_ban || 'N/A' }} • {{ Number(yc.hoa_don_tinh_trang) === 1 ? 'Đã TT' : 'Chưa TT' }}</div>
+                                </td>
+                                <td>
+                                    <div class="fw-semibold">{{ yc.ten_san_pham }}</div>
+                                    <div class="small text-danger fw-bold">Hủy: x{{ yc.so_luong_huy }}</div>
+                                </td>
+                                <td class="text-end fw-bold text-danger">{{ formatVND(yc.thanh_tien_huy) }}đ</td>
+                                <td style="max-width:220px;white-space:normal;">
+                                    <div>{{ yc.ly_do }}</div>
+                                    <div v-if="yc.ly_do_tu_choi" class="small text-danger mt-1">Từ chối: {{ yc.ly_do_tu_choi }}</div>
+                                </td>
+                                <td>
+                                    <div>{{ yc.ten_nguoi_yeu_cau }}</div>
+                                    <div class="small text-muted">{{ formatDateTime(yc.created_at) }}</div>
+                                </td>
+                                <td class="text-center">
+                                    <span v-if="yc.trang_thai === 0" class="badge bg-warning text-dark">Chờ duyệt</span>
+                                    <span v-else-if="yc.trang_thai === 1" class="badge bg-success">Đã duyệt</span>
+                                    <span v-else class="badge bg-secondary">Từ chối</span>
+                                    <div v-if="yc.ten_nguoi_duyet" class="small text-muted mt-1">{{ yc.ten_nguoi_duyet }}</div>
+                                </td>
+                                <td class="small">
+                                    <template v-if="yc.trang_thai === 1">
+                                        <span v-if="yc.hinh_thuc_hoan === 1" class="badge bg-danger-subtle text-danger">Tiền mặt: {{ formatVND(yc.so_tien_hoan) }}đ</span>
+                                        <span v-else-if="yc.hinh_thuc_hoan === 2" class="badge bg-info-subtle text-info">CK: {{ formatVND(yc.so_tien_hoan) }}đ</span>
+                                        <span v-else class="text-muted">Chưa TT</span>
+                                    </template>
+                                    <span v-else class="text-muted">-</span>
+                                </td>
+                                <td v-if="canApproveCancel" class="text-center text-nowrap">
+                                    <div v-if="yc.trang_thai === 0" class="d-flex gap-1 justify-content-center">
+                                        <button class="btn btn-success btn-sm py-1 px-2" @click="openApproveCancelModal(yc)" data-bs-toggle="modal" data-bs-target="#duyetHuyMonModal">Duyệt</button>
+                                        <button class="btn btn-outline-danger btn-sm py-1 px-2" @click="openRejectCancelModal(yc)" data-bs-toggle="modal" data-bs-target="#tuChoiHuyMonModal">Từ chối</button>
+                                    </div>
+                                    <span v-else class="text-muted small">Đã xử lý</span>
+                                </td>
+                            </tr>
+                            <tr v-if="listCancelRequests.length === 0">
+                                <td :colspan="canApproveCancel ? 9 : 8" class="text-center py-4 text-muted">Không có yêu cầu hủy món nào.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
         <!-- Modal Thêm Món  -->
         <div class="modal fade" id="themMonModal" tabindex="-1" aria-labelledby="themMonModalLabel" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered">
@@ -622,6 +719,82 @@
                         <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Đóng</button>
                         <button v-on:click="themMonVaoHoaDon()" type="button" class="btn btn-primary btn-sm px-3"
                             data-bs-dismiss="modal">Xác nhận thêm</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal Yêu Cầu Hủy Món (UC29) -->
+        <div class="modal fade" id="huyMonModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content shadow border-0">
+                    <div class="modal-header bg-danger text-white py-2">
+                        <h5 class="modal-title fs-6 fw-bold"><i class="fa-solid fa-ban me-2"></i>Yêu Cầu Hủy Món (UC29)</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="fw-bold text-dark mb-2">{{ cancelRequestForm.ten_san_pham }}</p>
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Số lượng muốn hủy (tối đa {{ cancelRequestForm.max_so_luong }}):</label>
+                            <input v-model.number="cancelRequestForm.so_luong_huy" type="number" class="form-control" min="1" :max="cancelRequestForm.max_so_luong">
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-bold">Lý do hủy món: <span class="text-danger">*</span></label>
+                            <textarea v-model="cancelRequestForm.ly_do" rows="2" class="form-control" placeholder="VD: Khách báo đổi ý trước khi pha..."></textarea>
+                        </div>
+                        <div class="small text-muted">Lưu ý: Nếu bếp đã bấm hoàn tất trước khi quản lý duyệt, yêu cầu sẽ tự động bị từ chối.</div>
+                    </div>
+                    <div class="modal-footer py-2">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Đóng</button>
+                        <button type="button" class="btn btn-danger btn-sm px-3 fw-bold" @click="submitCancelItem()" data-bs-dismiss="modal">Gửi Yêu Cầu Hủy</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal Duyệt Hủy Món (UC29) -->
+        <div class="modal fade" id="duyetHuyMonModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content shadow border-0">
+                    <div class="modal-header bg-success text-white py-2">
+                        <h5 class="modal-title fs-6 fw-bold"><i class="fa-solid fa-check me-2"></i>Duyệt Hủy Món</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="mb-2">Xác nhận duyệt hủy món <b>{{ approveCancelForm.ten_san_pham }}</b> ({{ approveCancelForm.ma_hoa_don }})?</p>
+                        <div v-if="approveCancelForm.hoa_don_tinh_trang === 1" class="mb-2">
+                            <label class="form-label small fw-bold">Hóa đơn đã thanh toán — Chọn hình thức hoàn tiền:</label>
+                            <select v-model.number="approveCancelForm.hinh_thuc_hoan" class="form-select">
+                                <option :value="1">Hoàn tiền mặt tại quầy (trừ két ca hiện tại)</option>
+                                <option :value="2">Hoàn chuyển khoản (thủ công)</option>
+                            </select>
+                        </div>
+                        <div v-else class="alert alert-light border small mb-0">Hóa đơn chưa thanh toán: hệ thống sẽ chỉ cập nhật giảm tổng hóa đơn.</div>
+                    </div>
+                    <div class="modal-footer py-2">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Đóng</button>
+                        <button type="button" class="btn btn-success btn-sm px-3 fw-bold" @click="confirmApproveCancel()" data-bs-dismiss="modal">Xác Nhận Duyệt</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal Từ Chối Hủy Món (UC29) -->
+        <div class="modal fade" id="tuChoiHuyMonModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content shadow border-0">
+                    <div class="modal-header bg-secondary text-white py-2">
+                        <h5 class="modal-title fs-6 fw-bold"><i class="fa-solid fa-xmark me-2"></i>Từ Chối Hủy Món</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="mb-2">Từ chối yêu cầu hủy món <b>{{ rejectCancelForm.ten_san_pham }}</b></p>
+                        <label class="form-label small fw-bold">Lý do từ chối: <span class="text-danger">*</span></label>
+                        <textarea v-model="rejectCancelForm.ly_do_tu_choi" rows="2" class="form-control" placeholder="VD: Bếp đang chiết xuất espresso..."></textarea>
+                    </div>
+                    <div class="modal-footer py-2">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Đóng</button>
+                        <button type="button" class="btn btn-danger btn-sm px-3 fw-bold" @click="confirmRejectCancel()" data-bs-dismiss="modal">Xác Nhận Từ Chối</button>
                     </div>
                 </div>
             </div>
@@ -764,7 +937,7 @@
                             <div class="d-flex justify-content-between align-items-center">
                                 <span class="fw-bold">Số tiền thanh toán:</span>
                                 <span class="fs-5 fw-bold text-danger">
-                                    {{ formatVND(Math.max(0, list_mon_chi_tiet.reduce((sum, val) => sum + val.so_luong * val.don_gia, 0) - (voucher_da_ap ? voucher_da_ap.so_tien_giam : 0))) }}đ
+                                    {{ formatVND(Math.max(0, list_mon_chi_tiet.filter(v => v.tinh_trang !== 3).reduce((sum, val) => sum + val.so_luong * val.don_gia, 0) - (voucher_da_ap ? voucher_da_ap.so_tien_giam : 0))) }}đ
                                 </span>
                             </div>
                         </div>
@@ -1040,11 +1213,15 @@
 
                         <div class="card border border-warning rounded-4 p-3 bg-amber-50/30 mb-3">
                             <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="text-danger small fw-semibold">Hoàn tiền hủy món (tiền mặt trong ca):</span>
+                                <span class="text-danger fw-bold">-{{ formatVND(posChotCaData.hoan_tien_huy_mon || 0) }} đ</span>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mb-1">
                                 <span class="fw-bold text-dark">Tiền mặt hệ thống tính phải có trong két:</span>
                                 <span class="fs-5 fw-bold text-primary">{{ formatVND(posChotCaData.tien_mat_he_thong) }} đ</span>
                             </div>
                             <div class="small text-muted mb-3">
-                                (= {{ formatVND(posChotCaData.tien_dau_ca) }} đ đầu ca + {{ formatVND(posChotCaData.tong_thu_tien_mat) }} đ tiền mặt thu)
+                                (= {{ formatVND(posChotCaData.tien_dau_ca) }} đ đầu ca + {{ formatVND(posChotCaData.tong_thu_tien_mat) }} đ thu - {{ formatVND(posChotCaData.hoan_tien_huy_mon || 0) }} đ hoàn hủy món)
                             </div>
 
                             <div class="mb-3">
@@ -1156,6 +1333,28 @@ export default {
                 id_phien_ca: null,
                 tien_mat_thuc_te: 0,
                 ghi_chu: '',
+            },
+            listCancelRequests: [],
+            pendingCancelCount: 0,
+            canApproveCancel: false,
+            cancelRequestForm: {
+                id_chi_tiet_hoa_don: null,
+                ten_san_pham: '',
+                max_so_luong: 1,
+                so_luong_huy: 1,
+                ly_do: '',
+            },
+            approveCancelForm: {
+                id: null,
+                ten_san_pham: '',
+                ma_hoa_don: '',
+                hoa_don_tinh_trang: 0,
+                hinh_thuc_hoan: 1,
+            },
+            rejectCancelForm: {
+                id: null,
+                ten_san_pham: '',
+                ly_do_tu_choi: '',
             }
         }
     },
@@ -1165,6 +1364,7 @@ export default {
         this.loadDataBan();
         this.layThongTinUser();
         this.fetchPendingQrOrders();
+        this.fetchCancelRequests();
 
         // Đồng bộ thời gian thực với Bếp Chế Biến qua BroadcastChannel
         if (typeof BroadcastChannel !== 'undefined') {
@@ -2024,6 +2224,108 @@ export default {
             const h = String(d.getHours()).padStart(2, '0');
             const m = String(d.getMinutes()).padStart(2, '0');
             return `${h}:${m}`;
+        },
+        fetchCancelRequests() {
+            axios.get('http://127.0.0.1:8000/api/admin/huy-mon/get-data', {
+                headers: { 'Authorization': `Bearer ${localStorage.getItem('xs')}` }
+            }).then(res => {
+                if (res.data?.status === 1) {
+                    this.listCancelRequests = res.data.data || [];
+                    this.pendingCancelCount = Number(res.data.pending_count || 0);
+                    this.canApproveCancel = Boolean(res.data.can_approve);
+                }
+            }).catch(() => {});
+        },
+        openCancelItemModal(val) {
+            this.cancelRequestForm = {
+                id_chi_tiet_hoa_don: val.id,
+                ten_san_pham: val.ten_san_pham,
+                max_so_luong: Number(val.so_luong || 1),
+                so_luong_huy: Number(val.so_luong || 1),
+                ly_do: '',
+            };
+        },
+        submitCancelItem() {
+            if (!this.cancelRequestForm.ly_do.trim()) {
+                this.$toast.error('Vui lòng nhập lý do hủy món!');
+                return;
+            }
+            axios.post('http://127.0.0.1:8000/api/admin/huy-mon/yeu-cau', {
+                id_chi_tiet_hoa_don: this.cancelRequestForm.id_chi_tiet_hoa_don,
+                so_luong_huy: Number(this.cancelRequestForm.so_luong_huy),
+                ly_do: this.cancelRequestForm.ly_do.trim(),
+            }, {
+                headers: { 'Authorization': `Bearer ${localStorage.getItem('xs')}` }
+            }).then(res => {
+                if (res.data.status == 1) {
+                    this.$toast.success(res.data.message);
+                    if (this.id_ban_chon) this.layChiTiet(this.id_ban_chon);
+                    this.fetchCancelRequests();
+                } else {
+                    this.$toast.error(res.data.message || 'Không thể gửi yêu cầu hủy món!');
+                }
+            }).catch(err => {
+                this.$toast.error(err.response?.data?.message || 'Có lỗi xảy ra khi yêu cầu hủy món!');
+            });
+        },
+        openApproveCancelModal(yc) {
+            this.approveCancelForm = {
+                id: yc.id,
+                ten_san_pham: yc.ten_san_pham,
+                ma_hoa_don: yc.ma_hoa_don,
+                hoa_don_tinh_trang: Number(yc.hoa_don_tinh_trang || 0),
+                hinh_thuc_hoan: Number(yc.hoa_don_tinh_trang) === 1 ? 1 : 0,
+            };
+        },
+        confirmApproveCancel() {
+            axios.post('http://127.0.0.1:8000/api/admin/huy-mon/duyet', {
+                id: this.approveCancelForm.id,
+                hinh_thuc_hoan: Number(this.approveCancelForm.hoa_don_tinh_trang) === 1
+                    ? Number(this.approveCancelForm.hinh_thuc_hoan)
+                    : 0,
+            }, {
+                headers: { 'Authorization': `Bearer ${localStorage.getItem('xs')}` }
+            }).then(res => {
+                if (res.data.status == 1) {
+                    this.$toast.success(res.data.message);
+                } else {
+                    this.$toast.error(res.data.message);
+                }
+                this.fetchCancelRequests();
+                if (this.id_ban_chon) this.layChiTiet(this.id_ban_chon);
+            }).catch(err => {
+                this.$toast.error(err.response?.data?.message || 'Không thể duyệt hủy món!');
+                this.fetchCancelRequests();
+            });
+        },
+        openRejectCancelModal(yc) {
+            this.rejectCancelForm = {
+                id: yc.id,
+                ten_san_pham: yc.ten_san_pham,
+                ly_do_tu_choi: '',
+            };
+        },
+        confirmRejectCancel() {
+            if (!this.rejectCancelForm.ly_do_tu_choi.trim()) {
+                this.$toast.error('Vui lòng nhập lý do từ chối!');
+                return;
+            }
+            axios.post('http://127.0.0.1:8000/api/admin/huy-mon/tu-choi', {
+                id: this.rejectCancelForm.id,
+                ly_do_tu_choi: this.rejectCancelForm.ly_do_tu_choi.trim(),
+            }, {
+                headers: { 'Authorization': `Bearer ${localStorage.getItem('xs')}` }
+            }).then(res => {
+                if (res.data.status == 1) {
+                    this.$toast.success(res.data.message);
+                } else {
+                    this.$toast.error(res.data.message);
+                }
+                this.fetchCancelRequests();
+                if (this.id_ban_chon) this.layChiTiet(this.id_ban_chon);
+            }).catch(err => {
+                this.$toast.error(err.response?.data?.message || 'Không thể từ chối!');
+            });
         },
     }
 }

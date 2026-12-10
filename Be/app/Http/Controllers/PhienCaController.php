@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\CaLamViec;
+use App\Models\ChiTietHoaDon;
 use App\Models\HoaDon;
 use App\Models\NhanVien;
 use App\Models\PhienCa;
+use App\Models\YeuCauHuyMon;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -156,30 +158,7 @@ class PhienCaController extends Controller
               });
         });
 
-        // 1. Tiền mặt: phuong_thuc_thanh_toan = 1 và tinh_trang = 1 (Đã thanh toán)
-        $tongThuTienMat = (clone $queryHoaDon)
-            ->where('tinh_trang', HoaDon::TRANG_THAI_DA_THANH_TOAN)
-            ->where('phuong_thuc_thanh_toan', 1)
-            ->sum('tong_tien');
-
-        // 2. Chuyển khoản / VietQR: phuong_thuc_thanh_toan = 2 và tinh_trang = 1
-        $tongThuChuyenKhoan = (clone $queryHoaDon)
-            ->where('tinh_trang', HoaDon::TRANG_THAI_DA_THANH_TOAN)
-            ->where('phuong_thuc_thanh_toan', 2)
-            ->sum('tong_tien');
-
-        // 3. Đơn thanh toán thành công
-        $soLuongDonHang = (clone $queryHoaDon)
-            ->where('tinh_trang', HoaDon::TRANG_THAI_DA_THANH_TOAN)
-            ->count();
-
-        // 4. Đơn hủy / từ chối (tinh_trang = 2 hoặc có ly_do_huy)
-        $soLuongDonHuy = (clone $queryHoaDon)
-            ->where('tinh_trang', 2)
-            ->count();
-
-        $tongDoanhThu = $tongThuTienMat + $tongThuChuyenKhoan;
-        $tienMatHeThong = $phienCa->tien_dau_ca + $tongThuTienMat;
+        $metrics = $this->computeShiftMetrics($phienCa, $queryHoaDon);
 
         // Lấy 15 hóa đơn mới nhất trong ca + danh sách hóa đơn đang mở (tinh_trang = 0) để cảnh báo trước khi chốt ca
         $hoaDons = (clone $queryHoaDon)
@@ -200,13 +179,14 @@ class PhienCaController extends Controller
             'status' => 1,
             'data'   => [
                 'phien_ca'              => $phienCa,
-                'tien_dau_ca'           => (float)$phienCa->tien_dau_ca,
-                'tong_thu_tien_mat'     => (float)$tongThuTienMat,
-                'tong_thu_chuyen_khoan' => (float)$tongThuChuyenKhoan,
-                'tong_doanh_thu'        => (float)$tongDoanhThu,
-                'tien_mat_he_thong'     => (float)$tienMatHeThong,
-                'so_luong_don_hang'     => $soLuongDonHang,
-                'so_luong_don_huy'      => $soLuongDonHuy,
+                'tien_dau_ca'           => (float) $phienCa->tien_dau_ca,
+                'tong_thu_tien_mat'     => $metrics['tong_thu_tien_mat'],
+                'tong_thu_chuyen_khoan' => $metrics['tong_thu_chuyen_khoan'],
+                'hoan_tien_huy_mon'     => $metrics['hoan_tien_huy_mon'],
+                'tong_doanh_thu'        => $metrics['tong_doanh_thu'],
+                'tien_mat_he_thong'     => $metrics['tien_mat_he_thong'],
+                'so_luong_don_hang'     => $metrics['so_luong_don_hang'],
+                'so_luong_don_huy'      => $metrics['so_luong_don_huy'],
                 'danh_sach_hoa_don'     => $hoaDons,
                 'open_invoices'         => $openInvoices,
             ],
@@ -279,52 +259,34 @@ class PhienCaController extends Controller
             ], 422);
         }
 
-        $tongThuTienMat = (clone $queryHoaDon)
-            ->where('tinh_trang', HoaDon::TRANG_THAI_DA_THANH_TOAN)
-            ->where('phuong_thuc_thanh_toan', 1)
-            ->sum('tong_tien');
-
-        $tongThuChuyenKhoan = (clone $queryHoaDon)
-            ->where('tinh_trang', HoaDon::TRANG_THAI_DA_THANH_TOAN)
-            ->where('phuong_thuc_thanh_toan', 2)
-            ->sum('tong_tien');
-
-        $soLuongDonHang = (clone $queryHoaDon)
-            ->where('tinh_trang', HoaDon::TRANG_THAI_DA_THANH_TOAN)
-            ->count();
-
-        $soLuongDonHuy = (clone $queryHoaDon)
-            ->where('tinh_trang', 2)
-            ->count();
-
-        $tongDoanhThu = $tongThuTienMat + $tongThuChuyenKhoan;
-        $tienMatHeThong = $phienCa->tien_dau_ca + $tongThuTienMat;
-        $tienChenhLech = $tienMatThucTe - $tienMatHeThong;
-
         // Cập nhật tất cả các hóa đơn trong ca mà chưa gắn id_phien_ca
         HoaDon::whereNull('id_phien_ca')
             ->where('created_at', '>=', $phienCa->thoi_gian_mo_ca)
             ->update(['id_phien_ca' => $phienCa->id]);
 
+        $metrics = $this->computeShiftMetrics($phienCa, $queryHoaDon);
+        $tienChenhLech = $tienMatThucTe - $metrics['tien_mat_he_thong'];
+
         $phienCa->update([
             'thoi_gian_dong_ca'     => Carbon::now(),
-            'tong_thu_tien_mat'     => $tongThuTienMat,
-            'tong_thu_chuyen_khoan' => $tongThuChuyenKhoan,
-            'tong_doanh_thu'        => $tongDoanhThu,
-            'tien_mat_he_thong'     => $tienMatHeThong,
+            'tong_thu_tien_mat'     => $metrics['tong_thu_tien_mat'],
+            'tong_thu_chuyen_khoan' => $metrics['tong_thu_chuyen_khoan'],
+            'tong_doanh_thu'        => $metrics['tong_doanh_thu'],
+            'tien_mat_he_thong'     => $metrics['tien_mat_he_thong'],
             'tien_mat_thuc_te'      => $tienMatThucTe,
             'tien_chenh_lech'       => $tienChenhLech,
-            'so_luong_don_hang'     => $soLuongDonHang,
-            'so_luong_don_huy'      => $soLuongDonHuy,
+            'so_luong_don_hang'     => $metrics['so_luong_don_hang'],
+            'so_luong_don_huy'      => $metrics['so_luong_don_huy'],
             'ghi_chu'               => $ghiChu,
             'trang_thai'            => PhienCa::TRANG_THAI_DA_CHOT,
         ]);
 
         return response()->json([
-            'status'       => 1,
-            'message'      => 'Chốt phiên ca và kết tiền thành công!',
-            'id_phien_ca'  => $phienCa->id,
-            'data'         => $phienCa->load(['caLamViec', 'nhanVien']),
+            'status'            => 1,
+            'message'           => 'Chốt phiên ca và kết tiền thành công!',
+            'id_phien_ca'       => $phienCa->id,
+            'hoan_tien_huy_mon' => $metrics['hoan_tien_huy_mon'],
+            'data'              => $phienCa->load(['caLamViec', 'nhanVien']),
         ]);
     }
 
@@ -341,12 +303,13 @@ class PhienCaController extends Controller
             ], 404);
         }
 
-        // Thống kê phân loại danh mục sản phẩm bán trong ca
+        // Thống kê phân loại danh mục sản phẩm bán trong ca (bỏ qua dòng đã hủy)
         $sanPhamBan = DB::table('chi_tiet_hoa_dons')
             ->join('hoa_dons', 'chi_tiet_hoa_dons.id_hoa_don', '=', 'hoa_dons.id')
             ->join('san_phams', 'chi_tiet_hoa_dons.id_san_pham', '=', 'san_phams.id')
             ->where('hoa_dons.id_phien_ca', $phienCa->id)
             ->where('hoa_dons.tinh_trang', HoaDon::TRANG_THAI_DA_THANH_TOAN)
+            ->where('chi_tiet_hoa_dons.tinh_trang', '!=', ChiTietHoaDon::TRANG_THAI_DA_HUY)
             ->select(
                 'san_phams.ten_san_pham',
                 DB::raw('SUM(chi_tiet_hoa_dons.so_luong) as tong_so_luong'),
@@ -356,15 +319,78 @@ class PhienCaController extends Controller
             ->orderByDesc('tong_so_luong')
             ->get();
 
+        $hoanTienHuyMon = (float) YeuCauHuyMon::where('id_phien_ca', $phienCa->id)
+            ->where('trang_thai', YeuCauHuyMon::TRANG_THAI_DA_DUYET)
+            ->where('hinh_thuc_hoan', YeuCauHuyMon::HOAN_TIEN_MAT)
+            ->sum('so_tien_hoan');
+
+        $phienCaData = $phienCa->toArray();
+        $phienCaData['hoan_tien_huy_mon'] = $hoanTienHuyMon;
+
         return response()->json([
             'status' => 1,
             'data'   => [
-                'phien_ca'     => $phienCa,
-                'nhan_vien'    => $phienCa->nhanVien,
-                'ca_lam_viec'  => $phienCa->caLamViec,
-                'san_pham_ban' => $sanPhamBan,
+                'phien_ca'          => $phienCaData,
+                'nhan_vien'         => $phienCa->nhanVien,
+                'ca_lam_viec'       => $phienCa->caLamViec,
+                'san_pham_ban'      => $sanPhamBan,
+                'hoan_tien_huy_mon' => $hoanTienHuyMon,
             ],
         ]);
+    }
+
+    /**
+     * Tính thống kê tiền mặt / VietQR / hoàn tiền hủy món cho phiên ca (không trừ trùng hoàn tiền cùng ca).
+     */
+    private function computeShiftMetrics(PhienCa $phienCa, $queryHoaDon): array
+    {
+        $netCash = (float) (clone $queryHoaDon)
+            ->where('tinh_trang', HoaDon::TRANG_THAI_DA_THANH_TOAN)
+            ->where('phuong_thuc_thanh_toan', 1)
+            ->sum('tong_tien');
+
+        $tongThuChuyenKhoan = (float) (clone $queryHoaDon)
+            ->where('tinh_trang', HoaDon::TRANG_THAI_DA_THANH_TOAN)
+            ->where('phuong_thuc_thanh_toan', 2)
+            ->sum('tong_tien');
+
+        // Khôi phục phần tiền mặt gộp đã thu từ các hóa đơn tiền mặt trong ca trước khi bị giảm do hủy món
+        $invoiceIdsInShift = (clone $queryHoaDon)->pluck('id')->all();
+        $sameShiftCashOrderRefunds = !empty($invoiceIdsInShift)
+            ? (float) YeuCauHuyMon::join('hoa_dons', 'yeu_cau_huy_mons.id_hoa_don', '=', 'hoa_dons.id')
+                ->whereIn('hoa_dons.id', $invoiceIdsInShift)
+                ->where('hoa_dons.phuong_thuc_thanh_toan', 1)
+                ->where('yeu_cau_huy_mons.trang_thai', YeuCauHuyMon::TRANG_THAI_DA_DUYET)
+                ->sum('yeu_cau_huy_mons.so_tien_hoan')
+            : 0.0;
+
+        // Khoản hoàn tiền mặt do hủy món được duyệt trong phiên ca này
+        $hoanTienMatHuyMon = (float) YeuCauHuyMon::where('id_phien_ca', $phienCa->id)
+            ->where('trang_thai', YeuCauHuyMon::TRANG_THAI_DA_DUYET)
+            ->where('hinh_thuc_hoan', YeuCauHuyMon::HOAN_TIEN_MAT)
+            ->sum('so_tien_hoan');
+
+        $tongThuTienMat = round($netCash + $sameShiftCashOrderRefunds, 2);
+        $tienMatHeThong = round((float) $phienCa->tien_dau_ca + $tongThuTienMat - $hoanTienMatHuyMon, 2);
+        $tongDoanhThu = round($netCash + $tongThuChuyenKhoan, 2);
+
+        $soLuongDonHang = (clone $queryHoaDon)
+            ->where('tinh_trang', HoaDon::TRANG_THAI_DA_THANH_TOAN)
+            ->count();
+
+        $soLuongDonHuy = (clone $queryHoaDon)
+            ->where('tinh_trang', 2)
+            ->count();
+
+        return [
+            'tong_thu_tien_mat'     => $tongThuTienMat,
+            'tong_thu_chuyen_khoan' => $tongThuChuyenKhoan,
+            'hoan_tien_huy_mon'     => $hoanTienMatHuyMon,
+            'tong_doanh_thu'        => $tongDoanhThu,
+            'tien_mat_he_thong'     => $tienMatHeThong,
+            'so_luong_don_hang'     => $soLuongDonHang,
+            'so_luong_don_huy'      => $soLuongDonHuy,
+        ];
     }
 
     /**

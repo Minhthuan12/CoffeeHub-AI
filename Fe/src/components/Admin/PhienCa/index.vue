@@ -337,12 +337,16 @@
 
                         <!-- KHỐI ĐỐI SOÁT KIỂM ĐẾM TIỀN MẶT -->
                         <div class="card border border-warning rounded-4 p-3 bg-amber-50/30 mb-3">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="text-danger small fw-semibold">Hoàn tiền hủy món (tiền mặt trong ca):</span>
+                                <span class="text-danger fw-bold">-{{ formatVND(previewChotCa.hoan_tien_huy_mon || 0) }} đ</span>
+                            </div>
                             <div class="d-flex justify-content-between align-items-center mb-2">
                                 <span class="fw-bold text-dark">Tiền mặt hệ thống tính phải có trong két:</span>
                                 <span class="fs-5 fw-bold text-primary">{{ formatVND(previewChotCa.tien_mat_he_thong) }} đ</span>
                             </div>
                             <div class="small text-muted mb-3">
-                                (= {{ formatVND(previewChotCa.tien_dau_ca) }} đ đầu ca + {{ formatVND(previewChotCa.tong_thu_tien_mat) }} đ tiền mặt bán được)
+                                (= {{ formatVND(previewChotCa.tien_dau_ca) }} đ đầu ca + {{ formatVND(previewChotCa.tong_thu_tien_mat) }} đ thu - {{ formatVND(previewChotCa.hoan_tien_huy_mon || 0) }} đ hoàn hủy món)
                             </div>
 
                             <div class="mb-3">

@@ -28,6 +28,7 @@ class ThongKeController extends Controller
 
         $query = HoaDon::join('chi_tiet_hoa_dons', 'hoa_dons.id', '=', 'chi_tiet_hoa_dons.id_hoa_don')
             ->where('hoa_dons.tinh_trang', 1)
+            ->where('chi_tiet_hoa_dons.tinh_trang', '!=', ChiTietHoaDon::TRANG_THAI_DA_HUY)
             ->select(
                 DB::raw('DATE(hoa_dons.created_at) AS ngay'),
                 DB::raw('SUM(chi_tiet_hoa_dons.so_luong * chi_tiet_hoa_dons.don_gia) AS tong_doanh_thu')
@@ -77,7 +78,8 @@ class ThongKeController extends Controller
             ->join('san_phams', 'chi_tiet_hoa_dons.id_san_pham', '=', 'san_phams.id')
             ->join('danh_mucs', 'san_phams.id_danh_muc', '=', 'danh_mucs.id')
             ->select('danh_mucs.ten_danh_muc', DB::raw('SUM(chi_tiet_hoa_dons.so_luong * chi_tiet_hoa_dons.don_gia) AS tong_doanh_thu'))
-            ->where('hoa_dons.tinh_trang', 1);
+            ->where('hoa_dons.tinh_trang', 1)
+            ->where('chi_tiet_hoa_dons.tinh_trang', '!=', ChiTietHoaDon::TRANG_THAI_DA_HUY);
 
         if ($filter == 'thang_nay') {
             $query->whereMonth('hoa_dons.created_at', Carbon::now()->month);
@@ -221,7 +223,8 @@ class ThongKeController extends Controller
             ->join('chi_tiet_hoa_dons', 'san_phams.id', '=', 'chi_tiet_hoa_dons.id_san_pham')
             ->join('hoa_dons', 'chi_tiet_hoa_dons.id_hoa_don', '=', 'hoa_dons.id')
             ->select('danh_mucs.ten_danh_muc', DB::raw('SUM(chi_tiet_hoa_dons.so_luong * chi_tiet_hoa_dons.don_gia) as tong_doanh_thu'))
-            ->where('hoa_dons.tinh_trang', 1);
+            ->where('hoa_dons.tinh_trang', 1)
+            ->where('chi_tiet_hoa_dons.tinh_trang', '!=', ChiTietHoaDon::TRANG_THAI_DA_HUY);
 
         $tuNgay = $request->tu_ngay;
         $denNgay = $request->den_ngay;
@@ -360,7 +363,8 @@ class ThongKeController extends Controller
         $query = SanPham::join('chi_tiet_hoa_dons', 'san_phams.id', '=', 'chi_tiet_hoa_dons.id_san_pham')
             ->join('hoa_dons', 'chi_tiet_hoa_dons.id_hoa_don', '=', 'hoa_dons.id')
             ->select('san_phams.ten_san_pham', DB::raw('SUM(chi_tiet_hoa_dons.so_luong) as tong_so_luong_ban'))
-            ->where('hoa_dons.tinh_trang', 1);
+            ->where('hoa_dons.tinh_trang', 1)
+            ->where('chi_tiet_hoa_dons.tinh_trang', '!=', ChiTietHoaDon::TRANG_THAI_DA_HUY);
 
         $tuNgay = $request->tu_ngay;
         $denNgay = $request->den_ngay;
@@ -487,6 +491,7 @@ class ThongKeController extends Controller
             ->join('cong_thuc_mons', 'chi_tiet_hoa_dons.id_san_pham', '=', 'cong_thuc_mons.id_san_pham')
             ->join('nguyen_lieus', 'cong_thuc_mons.id_nguyen_lieu', '=', 'nguyen_lieus.id')
             ->where('hoa_dons.tinh_trang', 1)
+            ->where('chi_tiet_hoa_dons.tinh_trang', '!=', ChiTietHoaDon::TRANG_THAI_DA_HUY)
             ->select(
                 'nguyen_lieus.id',
                 'nguyen_lieus.ten_nguyen_lieu',
@@ -558,6 +563,7 @@ class ThongKeController extends Controller
                     ->where('cong_thuc_mons.id_nguyen_lieu', '=', $idNguyenLieu);
             })
             ->where('hoa_dons.tinh_trang', 1)
+            ->where('chi_tiet_hoa_dons.tinh_trang', '!=', ChiTietHoaDon::TRANG_THAI_DA_HUY)
             ->select(
                 'hoa_dons.id as id_hoa_don',
                 'hoa_dons.created_at as thoi_gian_ban',

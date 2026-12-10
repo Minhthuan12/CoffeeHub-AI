@@ -267,8 +267,9 @@ class OrderApiController extends Controller
                 ]);
             }
 
-            // Tính tổng tiền toàn hóa đơn
+            // Tính tổng tiền toàn hóa đơn (bỏ qua dòng đã hủy)
             $tong_tien_truoc_giam = ChiTietHoaDon::where('id_hoa_don', $hoaDon->id)
+                ->where('tinh_trang', '!=', ChiTietHoaDon::TRANG_THAI_DA_HUY)
                 ->select(DB::raw('SUM(so_luong * don_gia) as tong'))
                 ->value('tong') ?? 0;
 
@@ -400,8 +401,9 @@ class OrderApiController extends Controller
         // 1: Tiếp nhận / Chờ duyệt thanh toán
         // 2: Thu ngân đã duyệt / Đang pha chế KDS
         // 3: Pha chế xong / Sẵn sàng phục vụ
-        $allDone = $items->count() > 0 && $items->every(fn($item) => (int)$item->tinh_trang === 2);
-        $anyMaking = $items->some(fn($item) => (int)$item->tinh_trang === 1);
+        $activeItems = $items->where('tinh_trang', '!=', ChiTietHoaDon::TRANG_THAI_DA_HUY);
+        $allDone = $activeItems->count() > 0 && $activeItems->every(fn($item) => (int)$item->tinh_trang === 2);
+        $anyMaking = $activeItems->some(fn($item) => (int)$item->tinh_trang === 1);
 
         $step = 1;
         if ((int)$hoaDon->tinh_trang === 1) {
@@ -446,6 +448,7 @@ class OrderApiController extends Controller
         foreach ($orders as $order) {
             $order->items = ChiTietHoaDon::join('san_phams', 'chi_tiet_hoa_dons.id_san_pham', '=', 'san_phams.id')
                 ->where('chi_tiet_hoa_dons.id_hoa_don', $order->id)
+                ->where('chi_tiet_hoa_dons.tinh_trang', '!=', ChiTietHoaDon::TRANG_THAI_DA_HUY)
                 ->select(
                     'san_phams.ten_san_pham',
                     'chi_tiet_hoa_dons.so_luong',
@@ -569,7 +572,8 @@ class OrderApiController extends Controller
                 'bans.ten_ban',
                 'san_phams.ten_san_pham',
                 'san_phams.kich_thuoc',
-                'san_phams.hinh_anh'
+                'san_phams.hinh_anh',
+                DB::raw('(SELECT COUNT(*) FROM yeu_cau_huy_mons WHERE yeu_cau_huy_mons.id_chi_tiet_hoa_don = chi_tiet_hoa_dons.id AND yeu_cau_huy_mons.trang_thai = 0) > 0 as cho_huy')
             )
             ->where('chi_tiet_hoa_dons.tinh_trang', 1) // 1: Đang chờ pha chế
             ->orderBy('chi_tiet_hoa_dons.created_at', 'asc')
