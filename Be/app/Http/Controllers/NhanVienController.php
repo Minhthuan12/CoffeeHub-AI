@@ -200,7 +200,7 @@ class NhanVienController extends Controller
     public function checkLogin()
     {
         $user = Auth::guard("sanctum")->user();
-        if ($user) {
+        if ($user && ($user instanceof NhanVien)) {
             $info = NhanVien::join('chuc_vus', 'nhan_viens.id_chuc_vu', '=', 'chuc_vus.id')
                 ->where('nhan_viens.id', $user->id)
                 ->select('nhan_viens.ho_va_ten', 'chuc_vus.ten_chuc_vu')
@@ -323,17 +323,41 @@ class NhanVienController extends Controller
     public function changePassword(DoiMatKhauTrangCaNhanRequest $request)
     {
         $user = Auth::guard("sanctum")->user();
-        if ($user) {
+        if (!$user || !($user instanceof NhanVien)) {
             return response()->json([
-                'status' => 1,
-                'mat_khau_cu' => $request->mat_khau_cu,
-                'mat_khau_moi' => $request->mat_khau_moi,
-                'message' => 'Đổi mật khẩu thành công'
-            ]);
+                'status'  => 0,
+                'message' => 'Bạn chưa đăng nhập!',
+            ], 401);
         }
+
+        $employee = NhanVien::find($user->id);
+        if (!$employee) {
+            return response()->json([
+                'status'  => 0,
+                'message' => 'Không tìm thấy tài khoản nhân viên!',
+            ], 404);
+        }
+
+        if (!Hash::check($request->mat_khau_cu, $employee->password)) {
+            return response()->json([
+                'status'  => 0,
+                'message' => 'Mật khẩu hiện tại không chính xác!',
+            ], 400);
+        }
+
+        if (Hash::check($request->mat_khau_moi, $employee->password)) {
+            return response()->json([
+                'status'  => 0,
+                'message' => 'Mật khẩu mới không được trùng với mật khẩu hiện tại!',
+            ], 400);
+        }
+
+        $employee->password = Hash::make($request->mat_khau_moi);
+        $employee->save();
+
         return response()->json([
-            'status' => 0,
-            'message' => 'Bạn chưa đăng nhập!'
+            'status'  => 1,
+            'message' => 'Đổi mật khẩu thành công!',
         ]);
     }
 }

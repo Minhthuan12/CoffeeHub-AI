@@ -47,6 +47,10 @@ return [
             'driver' => 'session',
             'provider' => 'nhan_vien',
         ],
+        'khach_hang' => [
+            'driver' => 'session',
+            'provider' => 'khach_hang',
+        ],
     ],
 
     /*
@@ -74,6 +78,10 @@ return [
         'nhan_vien' => [
             'driver' => 'eloquent',
             'model' => NhanVien::class,
+        ],
+        'khach_hang' => [
+            'driver' => 'eloquent',
+            'model' => App\Models\KhachHang::class,
         ],
 
         // 'users' => [

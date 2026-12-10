@@ -20,6 +20,34 @@
         </div>
 
         <div class="d-flex align-items-center gap-2">
+          <!-- Member Account Button / Pill (UC01, UC04, UC05) -->
+          <button
+            v-if="currentUserKhach"
+            class="btn btn-sm btn-light border rounded-pill px-2.5 py-1.5 shadow-xs d-flex align-items-center gap-1.5 ch-member-pill"
+            @click="openMemberDrawer('PROFILE')"
+            title="Tài khoản thành viên"
+          >
+            <div class="ch-member-avatar-mini bg-amber-subtle text-amber rounded-circle d-flex align-items-center justify-content-center" style="width: 24px; height: 24px;">
+              <i class="fa-solid fa-crown smaller"></i>
+            </div>
+            <span class="d-none d-md-inline fw-bold text-dark small text-truncate" style="max-width: 100px;">
+              {{ currentUserKhach.ho_va_ten }}
+            </span>
+            <span class="badge bg-amber text-white rounded-pill px-1.5 py-0.5 smaller fw-bold">
+              ⭐ {{ currentUserKhach.diem_tich_luy || 0 }}
+            </span>
+          </button>
+
+          <button
+            v-else
+            class="btn btn-sm btn-outline-dark rounded-pill px-2.5 py-1.5 shadow-xs d-flex align-items-center gap-1.5"
+            @click="openAuthModal('LOGIN')"
+            title="Đăng nhập tài khoản thành viên"
+          >
+            <i class="fa-regular fa-circle-user text-amber fs-6"></i>
+            <span class="small fw-semibold d-none d-sm-inline">Thành viên</span>
+          </button>
+
           <!-- Active order tracking pill -->
           <button
             v-if="cartStore.activeOrderId"
@@ -544,6 +572,22 @@
         </div>
 
         <div class="p-3 px-4">
+          <!-- Member Status Notification in Checkout -->
+          <div v-if="currentUserKhach" class="p-2.5 mb-3 bg-amber-subtle border border-warning-subtle rounded-3 d-flex align-items-center justify-content-between">
+            <div class="d-flex align-items-center gap-2">
+              <i class="fa-solid fa-crown text-amber fs-5"></i>
+              <div>
+                <div class="small fw-bold text-dark">Thành viên: {{ currentUserKhach.ho_va_ten }}</div>
+                <div class="smaller text-muted">Đơn hàng sẽ được gắn vào tài khoản & tích điểm thưởng</div>
+              </div>
+            </div>
+            <span class="badge bg-amber text-white rounded-pill px-2 py-1 small fw-bold">⭐ {{ currentUserKhach.diem_tich_luy || 0 }}đ</span>
+          </div>
+          <div v-else class="p-2 mb-3 bg-light rounded-3 d-flex align-items-center justify-content-between border">
+            <small class="text-muted"><i class="fa-regular fa-id-card me-1 text-amber"></i> Đăng nhập thành viên để tích điểm</small>
+            <button type="button" class="btn btn-sm btn-link text-amber fw-bold p-0 text-decoration-none smaller" @click="openAuthModal('LOGIN')">Đăng nhập</button>
+          </div>
+
           <!-- Thông tin khách -->
           <div class="mb-3">
             <label class="form-label small text-muted fw-bold mb-1.5 d-flex justify-content-between">
@@ -877,6 +921,438 @@
         </div>
       </div>
     </div>
+
+    <!-- ======================================================== -->
+    <!-- MODAL 5: ĐĂNG NHẬP / ĐĂNG KÝ THÀNH VIÊN (UC01, UC04)     -->
+    <!-- ======================================================== -->
+    <div
+      v-if="showAuthModal"
+      class="ch-modal-backdrop"
+      @click.self="showAuthModal = false"
+    >
+      <div class="ch-modal-dialog bg-white rounded-4 shadow-xl overflow-hidden ch-auth-dialog">
+        <!-- Auth Header -->
+        <div class="p-4 bg-gradient-amber text-white text-center position-relative">
+          <button type="button" class="btn-close btn-close-white position-absolute top-0 end-0 m-3 shadow-none" @click="showAuthModal = false"></button>
+          <div class="ch-auth-logo-box mx-auto mb-2 bg-white text-amber rounded-circle d-flex align-items-center justify-content-center shadow-sm" style="width: 54px; height: 54px;">
+            <i class="fa-solid fa-mug-hot fs-4"></i>
+          </div>
+          <h5 class="fw-bold mb-0 text-white">Coffee<span class="text-warning">Hub</span> Member</h5>
+          <p class="small text-white-50 mb-0">Tích điểm đổi quà & theo dõi lịch sử gọi món</p>
+        </div>
+
+        <!-- Segmented Tab Switching -->
+        <div class="p-3 px-4 pb-0">
+          <div class="bg-light p-1 rounded-3 d-flex border">
+            <button
+              type="button"
+              class="btn btn-sm flex-grow-1 rounded-3 fw-bold transition-all"
+              :class="authMode === 'LOGIN' ? 'btn-white text-dark shadow-xs' : 'text-muted'"
+              @click="authMode = 'LOGIN'; authError = ''"
+            >
+              <i class="fa-solid fa-right-to-bracket me-1"></i>Đăng Nhập
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm flex-grow-1 rounded-3 fw-bold transition-all"
+              :class="authMode === 'REGISTER' ? 'btn-white text-dark shadow-xs' : 'text-muted'"
+              @click="authMode = 'REGISTER'; authError = ''"
+            >
+              <i class="fa-solid fa-user-plus me-1"></i>Đăng Ký Mới
+            </button>
+          </div>
+        </div>
+
+        <!-- Auth Form Body -->
+        <div class="p-4">
+          <!-- Error Alert -->
+          <div v-if="authError" class="alert alert-danger p-2.5 rounded-3 mb-3 d-flex align-items-center gap-2 small">
+            <i class="fa-solid fa-circle-exclamation fs-5 flex-shrink-0"></i>
+            <div class="flex-grow-1">{{ authError }}</div>
+          </div>
+
+          <form @submit.prevent="handleCustomerAuth">
+            <!-- Tên (Chỉ khi đăng ký) -->
+            <div v-if="authMode === 'REGISTER'" class="mb-3 animate__animated animate__fadeIn">
+              <label class="form-label small fw-bold text-muted mb-1">Họ và tên <span class="text-danger">*</span></label>
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light border-end-0 text-muted rounded-start-3 ps-3">
+                  <i class="fa-solid fa-user"></i>
+                </span>
+                <input
+                  type="text"
+                  class="form-control form-control-sm border-start-0 rounded-end-3 py-2 shadow-none"
+                  placeholder="Nhập họ và tên quý khách..."
+                  v-model="authForm.ho_va_ten"
+                  required
+                />
+              </div>
+            </div>
+
+            <!-- Số điện thoại -->
+            <div class="mb-3">
+              <label class="form-label small fw-bold text-muted mb-1">Số điện thoại <span class="text-danger">*</span></label>
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light border-end-0 text-muted rounded-start-3 ps-3">
+                  <i class="fa-solid fa-phone"></i>
+                </span>
+                <input
+                  type="tel"
+                  class="form-control form-control-sm border-start-0 rounded-end-3 py-2 shadow-none"
+                  placeholder="Ví dụ: 0901234567..."
+                  v-model="authForm.so_dien_thoai"
+                  required
+                />
+              </div>
+            </div>
+
+            <!-- Email (Chỉ khi đăng ký, tùy chọn) -->
+            <div v-if="authMode === 'REGISTER'" class="mb-3 animate__animated animate__fadeIn">
+              <label class="form-label small fw-bold text-muted mb-1 d-flex justify-content-between">
+                <span>Email</span>
+                <span class="fw-normal text-muted smaller">Không bắt buộc</span>
+              </label>
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light border-end-0 text-muted rounded-start-3 ps-3">
+                  <i class="fa-solid fa-envelope"></i>
+                </span>
+                <input
+                  type="email"
+                  class="form-control form-control-sm border-start-0 rounded-end-3 py-2 shadow-none"
+                  placeholder="email@example.com (nhận hóa đơn điện tử)..."
+                  v-model="authForm.email"
+                />
+              </div>
+            </div>
+
+            <!-- Mật khẩu -->
+            <div class="mb-4">
+              <label class="form-label small fw-bold text-muted mb-1">Mật khẩu <span class="text-danger">*</span></label>
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light border-end-0 text-muted rounded-start-3 ps-3">
+                  <i class="fa-solid fa-lock"></i>
+                </span>
+                <input
+                  :type="showAuthPassword ? 'text' : 'password'"
+                  class="form-control form-control-sm border-start-0 border-end-0 py-2 shadow-none"
+                  placeholder="Tối thiểu 6 ký tự..."
+                  v-model="authForm.password"
+                  required
+                />
+                <button
+                  type="button"
+                  class="input-group-text bg-light border-start-0 text-muted rounded-end-3 pe-3 cursor-pointer"
+                  @click="showAuthPassword = !showAuthPassword"
+                >
+                  <i class="fa-solid" :class="showAuthPassword ? 'fa-eye-slash' : 'fa-eye'"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- Nút Submit -->
+            <button
+              type="submit"
+              class="btn btn-amber w-100 rounded-pill py-2.5 fw-bold shadow-sm d-flex align-items-center justify-content-center gap-2"
+              :disabled="authLoading"
+            >
+              <span v-if="authLoading" class="spinner-border spinner-border-sm" role="status"></span>
+              <span v-if="authMode === 'LOGIN'">Đăng Nhập Thành Viên</span>
+              <span v-else>Đăng Ký Tài Khoản Mới</span>
+              <i class="fa-solid fa-arrow-right small"></i>
+            </button>
+          </form>
+
+          <div class="text-center mt-3">
+            <button
+              type="button"
+              class="btn btn-link text-muted small text-decoration-none p-0"
+              @click="showAuthModal = false"
+            >
+              Bỏ qua, tiếp tục xem thực đơn & gọi món
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================================================== -->
+    <!-- MODAL 6: QUẢN LÝ TÀI KHOẢN & LỊCH SỬ THÀNH VIÊN (UC02, 03, 05) -->
+    <!-- ======================================================== -->
+    <div
+      v-if="showMemberModal && currentUserKhach"
+      class="ch-modal-backdrop"
+      @click.self="showMemberModal = false"
+    >
+      <div class="ch-modal-dialog bg-white rounded-4 shadow-xl overflow-hidden ch-member-dialog">
+        <!-- Header -->
+        <div class="p-3 px-4 bg-gradient-amber text-white d-flex justify-content-between align-items-center">
+          <div class="d-flex align-items-center gap-2.5">
+            <div class="ch-member-avatar-box bg-white text-amber rounded-circle d-flex align-items-center justify-content-center shadow-xs" style="width: 44px; height: 44px;">
+              <i class="fa-solid fa-crown fs-5"></i>
+            </div>
+            <div>
+              <h6 class="fw-bold mb-0 text-white">{{ currentUserKhach.ho_va_ten }}</h6>
+              <div class="d-flex align-items-center gap-2 smaller text-white-50">
+                <span><i class="fa-solid fa-phone me-1"></i>{{ currentUserKhach.so_dien_thoai }}</span>
+                <span>•</span>
+                <span class="badge bg-white text-dark rounded-pill px-2 py-0.5 fw-bold">⭐ {{ currentUserKhach.diem_tich_luy || 0 }} điểm</span>
+              </div>
+            </div>
+          </div>
+          <button type="button" class="btn-close btn-close-white shadow-none" @click="showMemberModal = false"></button>
+        </div>
+
+        <!-- Segmented Tab Nav -->
+        <div class="border-bottom px-3 bg-light d-flex gap-1 pt-2">
+          <button
+            type="button"
+            class="btn btn-sm rounded-top-3 rounded-bottom-0 fw-bold border-bottom-0 py-2 px-3 transition-all"
+            :class="memberActiveTab === 'PROFILE' ? 'btn-white text-amber border shadow-none' : 'text-muted'"
+            @click="memberActiveTab = 'PROFILE'"
+          >
+            <i class="fa-solid fa-id-card me-1.5"></i>Hồ Sơ (UC05)
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm rounded-top-3 rounded-bottom-0 fw-bold border-bottom-0 py-2 px-3 transition-all"
+            :class="memberActiveTab === 'ORDERS' ? 'btn-white text-amber border shadow-none' : 'text-muted'"
+            @click="memberActiveTab = 'ORDERS'; fetchCustomerOrders()"
+          >
+            <i class="fa-solid fa-clock-rotate-left me-1.5"></i>Lịch Sử Đơn
+            <span v-if="memberOrders.length" class="badge bg-amber text-white rounded-pill ms-1 smaller">{{ memberOrders.length }}</span>
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm rounded-top-3 rounded-bottom-0 fw-bold border-bottom-0 py-2 px-3 transition-all"
+            :class="memberActiveTab === 'PASSWORD' ? 'btn-white text-amber border shadow-none' : 'text-muted'"
+            @click="memberActiveTab = 'PASSWORD'"
+          >
+            <i class="fa-solid fa-key me-1.5"></i>Đổi Mật Khẩu (UC03)
+          </button>
+        </div>
+
+        <!-- Content Area -->
+        <div class="p-3 px-4 overflow-auto" style="max-height: 65vh;">
+          <!-- TAB 1: HỒ SƠ & THỐNG KÊ (UC05) -->
+          <div v-if="memberActiveTab === 'PROFILE'">
+            <!-- Stats row -->
+            <div class="row g-2 mb-3">
+              <div class="col-4">
+                <div class="p-2.5 bg-amber-subtle rounded-3 text-center border border-warning-subtle">
+                  <div class="smaller text-muted fw-semibold">Điểm Tích Lũy</div>
+                  <div class="fs-5 fw-bold text-amber">⭐ {{ currentUserKhach.diem_tich_luy || 0 }}</div>
+                </div>
+              </div>
+              <div class="col-4">
+                <div class="p-2.5 bg-light rounded-3 text-center border">
+                  <div class="smaller text-muted fw-semibold">Tổng Đơn Đặt</div>
+                  <div class="fs-5 fw-bold text-dark">{{ memberStats ? memberStats.tong_don : 0 }}</div>
+                </div>
+              </div>
+              <div class="col-4">
+                <div class="p-2.5 bg-light rounded-3 text-center border">
+                  <div class="smaller text-muted fw-semibold">Tổng Chi Tiêu</div>
+                  <div class="fs-6 fw-bold text-success mt-1">{{ formatVND(memberStats ? memberStats.tong_chi_tieu : 0) }}</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Profile Info Card / Edit Form -->
+            <div class="card border rounded-3 p-3 mb-3">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0 text-dark small text-uppercase">Thông Tin Cá Nhân</h6>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline-secondary rounded-pill py-1 px-2.5 smaller fw-semibold"
+                  @click="isEditingProfile = !isEditingProfile"
+                >
+                  <i class="fa-solid" :class="isEditingProfile ? 'fa-xmark' : 'fa-pen-to-square'"></i>
+                  <span class="ms-1">{{ isEditingProfile ? 'Hủy' : 'Chỉnh sửa' }}</span>
+                </button>
+              </div>
+
+              <!-- View Mode -->
+              <div v-if="!isEditingProfile" class="d-flex flex-column gap-2 small">
+                <div class="d-flex justify-content-between py-1 border-bottom">
+                  <span class="text-muted">Họ và tên:</span>
+                  <span class="fw-bold text-dark">{{ currentUserKhach.ho_va_ten }}</span>
+                </div>
+                <div class="d-flex justify-content-between py-1 border-bottom">
+                  <span class="text-muted">Số điện thoại:</span>
+                  <span class="fw-bold text-dark font-monospace">{{ currentUserKhach.so_dien_thoai }}</span>
+                </div>
+                <div class="d-flex justify-content-between py-1 border-bottom">
+                  <span class="text-muted">Email:</span>
+                  <span class="fw-semibold text-dark">{{ currentUserKhach.email || '(Chưa cập nhật)' }}</span>
+                </div>
+                <div class="d-flex justify-content-between py-1">
+                  <span class="text-muted">Ngày tham gia:</span>
+                  <span class="text-secondary">{{ memberStats ? memberStats.ngay_tham_gia || 'Thành viên thân thiết' : 'Thành viên thân thiết' }}</span>
+                </div>
+              </div>
+
+              <!-- Edit Mode -->
+              <form v-else @submit.prevent="saveCustomerProfile">
+                <div class="mb-2.5">
+                  <label class="form-label smaller fw-bold text-muted mb-1">Họ và tên <span class="text-danger">*</span></label>
+                  <input type="text" class="form-control form-control-sm rounded-3 shadow-none" v-model="profileEditForm.ho_va_ten" required />
+                </div>
+                <div class="mb-3">
+                  <label class="form-label smaller fw-bold text-muted mb-1">Email nhận hóa đơn</label>
+                  <input type="email" class="form-control form-control-sm rounded-3 shadow-none" v-model="profileEditForm.email" placeholder="email@example.com" />
+                </div>
+                <div class="d-flex justify-content-end gap-2">
+                  <button type="button" class="btn btn-sm btn-light rounded-pill px-3" @click="isEditingProfile = false">Hủy</button>
+                  <button type="submit" class="btn btn-sm btn-amber rounded-pill px-3 fw-bold" :disabled="profileLoading">
+                    <span v-if="profileLoading" class="spinner-border spinner-border-sm me-1"></span>
+                    Lưu Thay Đổi
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <!-- TAB 2: LỊCH SỬ ĐƠN HÀNG -->
+          <div v-if="memberActiveTab === 'ORDERS'">
+            <div v-if="loadingMemberOrders" class="text-center py-4 text-muted">
+              <span class="spinner-border spinner-border-sm text-amber me-1"></span>
+              Đang tải danh sách đơn hàng...
+            </div>
+            <div v-else-if="memberOrders.length === 0" class="text-center py-4 text-muted">
+              <i class="fa-solid fa-receipt fs-1 text-muted opacity-50 mb-2"></i>
+              <p class="small mb-2">Bạn chưa có đơn hàng nào tại CoffeeHub.</p>
+              <button class="btn btn-sm btn-amber rounded-pill px-3 fw-bold" @click="showMemberModal = false">
+                Xem Menu & Đặt Món Ngay
+              </button>
+            </div>
+            <div v-else class="d-flex flex-column gap-2.5">
+              <div
+                v-for="ord in memberOrders"
+                :key="ord.id"
+                class="card border rounded-3 p-3 shadow-xs hover-shadow-sm transition-all"
+              >
+                <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
+                  <div>
+                    <span class="fw-bold text-dark font-monospace small me-2">{{ ord.ma_hoa_don || ('#HD-' + ord.id) }}</span>
+                    <span class="badge bg-light text-dark border rounded-pill smaller">{{ ord.ten_ban || 'Bàn QR' }}</span>
+                  </div>
+                  <div>
+                    <span v-if="ord.tinh_trang === 1" class="badge bg-success-subtle text-success border border-success-subtle rounded-pill smaller fw-bold">
+                      <i class="fa-solid fa-circle-check me-1"></i>Đã thanh toán
+                    </span>
+                    <span v-else class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill smaller fw-bold">
+                      <i class="fa-solid fa-clock me-1"></i>Chờ xác nhận
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Danh sách món trong đơn -->
+                <div class="d-flex flex-column gap-1 mb-2">
+                  <div
+                    v-for="it in ord.items"
+                    :key="it.id"
+                    class="d-flex justify-content-between align-items-start smaller"
+                  >
+                    <div class="flex-grow-1">
+                      <span class="fw-semibold text-dark">{{ it.ten_san_pham }}</span>
+                      <span class="text-muted"> x{{ it.so_luong }}</span>
+                      <div v-if="it.tuy_chon && (it.tuy_chon.size || it.tuy_chon.da || it.tuy_chon.duong)" class="text-muted smaller">
+                        Size: {{ it.tuy_chon.size ? it.tuy_chon.size.label : '' }} • Đá: {{ it.tuy_chon.da ? it.tuy_chon.da.label : '' }} • Đường: {{ it.tuy_chon.duong ? it.tuy_chon.duong.label : '' }}
+                      </div>
+                    </div>
+                    <div class="fw-semibold text-dark">{{ formatVND(it.thanh_tien) }}</div>
+                  </div>
+                </div>
+
+                <!-- Footer của đơn -->
+                <div class="d-flex justify-content-between align-items-center pt-2 border-top smaller">
+                  <span class="text-muted">
+                    <i class="fa-regular fa-clock me-1"></i>{{ formatDate(ord.created_at) }}
+                  </span>
+                  <div class="d-flex align-items-center gap-1">
+                    <span class="text-muted">Tổng cộng:</span>
+                    <span class="fw-bold text-amber fs-6">{{ formatVND(ord.tong_tien) }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 3: ĐỔI MẬT KHẨU (UC03) -->
+          <div v-if="memberActiveTab === 'PASSWORD'">
+            <div class="card border rounded-3 p-3">
+              <h6 class="fw-bold mb-3 text-dark small text-uppercase">Đổi Mật Khẩu Đăng Nhập</h6>
+
+              <div v-if="pwdError" class="alert alert-danger p-2.5 rounded-3 mb-3 small d-flex align-items-center gap-2">
+                <i class="fa-solid fa-circle-exclamation flex-shrink-0"></i>
+                <div>{{ pwdError }}</div>
+              </div>
+
+              <form @submit.prevent="changeCustomerPassword">
+                <div class="mb-2.5">
+                  <label class="form-label smaller fw-bold text-muted mb-1">Mật khẩu hiện tại <span class="text-danger">*</span></label>
+                  <input
+                    type="password"
+                    class="form-control form-control-sm rounded-3 shadow-none"
+                    placeholder="Nhập mật khẩu đang dùng..."
+                    v-model="pwdForm.mat_khau_cu"
+                    required
+                  />
+                </div>
+                <div class="mb-2.5">
+                  <label class="form-label smaller fw-bold text-muted mb-1">Mật khẩu mới <span class="text-danger">*</span></label>
+                  <input
+                    type="password"
+                    class="form-control form-control-sm rounded-3 shadow-none"
+                    placeholder="Tối thiểu 8 ký tự (chữ hoa, chữ thường, số)..."
+                    v-model="pwdForm.mat_khau_moi"
+                    required
+                  />
+                </div>
+                <div class="mb-3">
+                  <label class="form-label smaller fw-bold text-muted mb-1">Xác nhận mật khẩu mới <span class="text-danger">*</span></label>
+                  <input
+                    type="password"
+                    class="form-control form-control-sm rounded-3 shadow-none"
+                    placeholder="Nhập lại mật khẩu mới..."
+                    v-model="pwdForm.mat_khau_moi_confirmation"
+                    required
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  class="btn btn-amber w-100 rounded-pill py-2 fw-bold shadow-xs small"
+                  :disabled="pwdLoading"
+                >
+                  <span v-if="pwdLoading" class="spinner-border spinner-border-sm me-1"></span>
+                  Lưu Mật Khẩu Mới
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <!-- Footer: Nút Đăng xuất (UC02) -->
+        <div class="p-3 px-4 bg-light border-top d-flex justify-content-between align-items-center">
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold d-flex align-items-center gap-1.5"
+            @click="logoutCustomer"
+          >
+            <i class="fa-solid fa-right-from-bracket"></i>
+            <span>Đăng Xuất (UC02)</span>
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm btn-secondary rounded-pill px-3"
+            @click="showMemberModal = false"
+          >
+            Đóng
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -955,7 +1431,47 @@ export default {
         'Tư vấn cà phê kem béo ít ngọt',
         'Trà trái cây thanh mát',
         'Thức uống không có caffein'
-      ]
+      ],
+
+      // ==========================================
+      // TÀI KHOẢN KHÁCH HÀNG THÀNH VIÊN (UC01, 02, 03, 04, 05)
+      // ==========================================
+      currentUserKhach: null,
+      showAuthModal: false,
+      authMode: 'LOGIN', // 'LOGIN' | 'REGISTER'
+      showAuthPassword: false,
+      authForm: {
+        so_dien_thoai: '',
+        password: '',
+        ho_va_ten: '',
+        email: '',
+      },
+      authLoading: false,
+      authError: '',
+
+      // Modal Quản Lý Thành Viên
+      showMemberModal: false,
+      memberActiveTab: 'PROFILE', // 'PROFILE' | 'ORDERS' | 'PASSWORD'
+      memberStats: null,
+      memberOrders: [],
+      loadingMemberOrders: false,
+
+      // Form Đổi Mật Khẩu (UC03)
+      pwdForm: {
+        mat_khau_cu: '',
+        mat_khau_moi: '',
+        mat_khau_moi_confirmation: '',
+      },
+      pwdLoading: false,
+      pwdError: '',
+
+      // Form Sửa Hồ Sơ (UC05)
+      isEditingProfile: false,
+      profileEditForm: {
+        ho_va_ten: '',
+        email: '',
+      },
+      profileLoading: false
     };
   },
   computed: {
@@ -994,6 +1510,28 @@ export default {
   mounted() {
     this.detectAndInitTable();
     this.fetchMenuData();
+    this.checkCustomerLogin();
+
+    // Điều hướng nhanh modal thành viên từ router path hoặc query
+    const path = this.$route.path;
+    const q = this.$route.query;
+    if (path.includes('dang-nhap') || q.auth === 'login') {
+      this.openAuthModal('LOGIN');
+    } else if (path.includes('dang-ky') || q.auth === 'register') {
+      this.openAuthModal('REGISTER');
+    } else if (path.includes('tai-khoan') || path.includes('ho-so')) {
+      if (localStorage.getItem('token_khach_hang')) {
+        this.openMemberDrawer('PROFILE');
+      } else {
+        this.openAuthModal('LOGIN');
+      }
+    } else if (path.includes('lich-su-don') || q.tab === 'history') {
+      if (localStorage.getItem('token_khach_hang')) {
+        this.openMemberDrawer('ORDERS');
+      } else {
+        this.openAuthModal('LOGIN');
+      }
+    }
 
     // Nếu đã có activeOrderId thì khởi động polling kiểm tra tiến độ
     if (this.cartStore.activeOrderId) {
@@ -1202,8 +1740,13 @@ export default {
         alert('Giỏ hàng đang trống!');
         return;
       }
-      this.customerPhone = this.cartStore.customerInfo.phone || '';
-      this.customerName = this.cartStore.customerInfo.name || '';
+      if (this.currentUserKhach) {
+        this.customerPhone = this.currentUserKhach.so_dien_thoai || '';
+        this.customerName = this.currentUserKhach.ho_va_ten || '';
+      } else {
+        this.customerPhone = this.cartStore.customerInfo.phone || '';
+        this.customerName = this.cartStore.customerInfo.name || '';
+      }
       this.orderError = '';
       this.showCartDrawer = false;
       this.showCheckoutModal = true;
@@ -1231,7 +1774,10 @@ export default {
         customer_name: this.customerName.trim()
       };
 
-      axios.post('http://127.0.0.1:8000/api/orders/qr-create', payload)
+      const tokenKhach = localStorage.getItem('token_khach_hang');
+      const headers = tokenKhach ? { 'Authorization': `Bearer ${tokenKhach}` } : {};
+
+      axios.post('http://127.0.0.1:8000/api/orders/qr-create', payload, { headers })
         .then(res => {
           if (res.data.status === 1) {
             // Lưu active order và dọn giỏ hàng
@@ -1240,6 +1786,12 @@ export default {
             this.showCheckoutModal = false;
 
             if (this.$toast) this.$toast.success(res.data.message);
+
+            // Cập nhật lại lịch sử đơn hàng của thành viên nếu đã đăng nhập
+            if (this.currentUserKhach) {
+              this.fetchCustomerOrders();
+              this.fetchCustomerProfile();
+            }
 
             // Bắt đầu polling tiến độ
             this.pollOrderStatus(res.data.order_id);
@@ -1351,6 +1903,214 @@ export default {
       this.showAiModal = false;
       const full = this.products.find(p => p.id === rec.id) || rec;
       this.openCustomizeModal(full);
+    },
+
+    // ==========================================
+    // KHÁCH HÀNG THÀNH VIÊN METHODS (UC01, 02, 03, 04, 05)
+    // ==========================================
+    formatDate(dt) {
+      if (!dt) return '';
+      const d = new Date(dt);
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    },
+
+    checkCustomerLogin() {
+      const token = localStorage.getItem('token_khach_hang');
+      if (!token) {
+        this.currentUserKhach = null;
+        return;
+      }
+
+      axios.get('http://127.0.0.1:8000/api/khach-hang/check-login', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      })
+      .then(res => {
+        if (res.data.status === 1) {
+          this.currentUserKhach = res.data.user;
+          this.customerPhone = res.data.user.so_dien_thoai;
+          this.customerName = res.data.user.ho_va_ten;
+        } else {
+          localStorage.removeItem('token_khach_hang');
+          this.currentUserKhach = null;
+        }
+      })
+      .catch(() => {
+        localStorage.removeItem('token_khach_hang');
+        this.currentUserKhach = null;
+      });
+    },
+
+    openAuthModal(mode = 'LOGIN') {
+      this.authMode = mode;
+      this.authError = '';
+      this.authForm = {
+        so_dien_thoai: this.customerPhone || '',
+        password: '',
+        ho_va_ten: this.customerName || '',
+        email: ''
+      };
+      this.showAuthModal = true;
+    },
+
+    handleCustomerAuth() {
+      this.authLoading = true;
+      this.authError = '';
+
+      const isLogin = this.authMode === 'LOGIN';
+      const endpoint = isLogin
+        ? 'http://127.0.0.1:8000/api/khach-hang/dang-nhap'
+        : 'http://127.0.0.1:8000/api/khach-hang/dang-ky';
+
+      const payload = isLogin
+        ? {
+            so_dien_thoai: this.authForm.so_dien_thoai.trim(),
+            password: this.authForm.password
+          }
+        : {
+            so_dien_thoai: this.authForm.so_dien_thoai.trim(),
+            password: this.authForm.password,
+            ho_va_ten: this.authForm.ho_va_ten.trim(),
+            email: this.authForm.email ? this.authForm.email.trim() : null
+          };
+
+      axios.post(endpoint, payload)
+        .then(res => {
+          if (res.data.status === 1) {
+            localStorage.setItem('token_khach_hang', res.data.token);
+            this.currentUserKhach = res.data.user;
+            this.customerPhone = res.data.user.so_dien_thoai;
+            this.customerName = res.data.user.ho_va_ten;
+            this.showAuthModal = false;
+            if (this.$toast) this.$toast.success(res.data.message);
+          } else {
+            this.authError = res.data.message || 'Xác thực thất bại!';
+          }
+        })
+        .catch(err => {
+          this.authError = err.response?.data?.message || 'Có lỗi xảy ra trong quá trình xác thực!';
+        })
+        .finally(() => {
+          this.authLoading = false;
+        });
+    },
+
+    logoutCustomer() {
+      const token = localStorage.getItem('token_khach_hang');
+      if (token) {
+        axios.post('http://127.0.0.1:8000/api/khach-hang/dang-xuat', {}, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        }).catch(() => {});
+      }
+      localStorage.removeItem('token_khach_hang');
+      this.currentUserKhach = null;
+      this.showMemberModal = false;
+      if (this.$toast) this.$toast.success('Đã đăng xuất tài khoản thành viên!');
+    },
+
+    openMemberDrawer(tab = 'PROFILE') {
+      this.memberActiveTab = tab;
+      this.showMemberModal = true;
+      this.fetchCustomerProfile();
+      if (tab === 'ORDERS') {
+        this.fetchCustomerOrders();
+      }
+    },
+
+    fetchCustomerProfile() {
+      const token = localStorage.getItem('token_khach_hang');
+      if (!token) return;
+
+      axios.get('http://127.0.0.1:8000/api/khach-hang/ho-so', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      })
+      .then(res => {
+        if (res.data.status === 1) {
+          this.currentUserKhach = res.data.data;
+          this.memberStats = res.data.stats;
+          this.profileEditForm = {
+            ho_va_ten: res.data.data.ho_va_ten,
+            email: res.data.data.email || ''
+          };
+        }
+      })
+      .catch(() => {});
+    },
+
+    fetchCustomerOrders() {
+      const token = localStorage.getItem('token_khach_hang');
+      if (!token) return;
+
+      this.loadingMemberOrders = true;
+      axios.get('http://127.0.0.1:8000/api/khach-hang/lich-su-don', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      })
+      .then(res => {
+        if (res.data.status === 1) {
+          this.memberOrders = res.data.data || [];
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        this.loadingMemberOrders = false;
+      });
+    },
+
+    saveCustomerProfile() {
+      const token = localStorage.getItem('token_khach_hang');
+      if (!token) return;
+
+      this.profileLoading = true;
+      axios.post('http://127.0.0.1:8000/api/khach-hang/cap-nhat-ho-so', this.profileEditForm, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      })
+      .then(res => {
+        if (res.data.status === 1) {
+          this.currentUserKhach = res.data.data;
+          this.customerName = res.data.data.ho_va_ten;
+          this.isEditingProfile = false;
+          if (this.$toast) this.$toast.success(res.data.message);
+        } else {
+          if (this.$toast) this.$toast.error(res.data.message);
+        }
+      })
+      .catch(err => {
+        if (this.$toast) this.$toast.error(err.response?.data?.message || 'Lỗi cập nhật hồ sơ!');
+      })
+      .finally(() => {
+        this.profileLoading = false;
+      });
+    },
+
+    changeCustomerPassword() {
+      const token = localStorage.getItem('token_khach_hang');
+      if (!token) return;
+
+      this.pwdLoading = true;
+      this.pwdError = '';
+
+      axios.post('http://127.0.0.1:8000/api/khach-hang/doi-mat-khau', this.pwdForm, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      })
+      .then(res => {
+        if (res.data.status === 1) {
+          if (this.$toast) this.$toast.success(res.data.message);
+          this.pwdForm = {
+            mat_khau_cu: '',
+            mat_khau_moi: '',
+            mat_khau_moi_confirmation: ''
+          };
+          this.memberActiveTab = 'PROFILE';
+        } else {
+          this.pwdError = res.data.message || 'Đổi mật khẩu thất bại!';
+        }
+      })
+      .catch(err => {
+        this.pwdError = err.response?.data?.message || 'Có lỗi xảy ra khi đổi mật khẩu!';
+      })
+      .finally(() => {
+        this.pwdLoading = false;
+      });
     }
   }
 };
@@ -1973,5 +2733,45 @@ export default {
 
 .whitespace-pre-line {
   white-space: pre-line;
+}
+
+/* CUSTOMER AUTH & MEMBER MODALS */
+.ch-auth-dialog {
+  max-width: 440px;
+  width: 95%;
+  margin: 1.5rem auto;
+}
+
+.ch-member-dialog {
+  max-width: 580px;
+  width: 95%;
+  margin: 1.5rem auto;
+}
+
+.ch-member-pill {
+  transition: all 0.2s ease;
+}
+
+.ch-member-pill:hover {
+  background: #fef3c7 !important;
+  border-color: #f59e0b !important;
+  transform: translateY(-1px);
+}
+
+.btn-white {
+  background-color: #ffffff !important;
+}
+
+.hover-shadow-sm:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+  border-color: #fcd34d !important;
+}
+
+.transition-all {
+  transition: all 0.2s ease;
+}
+
+.cursor-pointer {
+  cursor: pointer;
 }
 </style>

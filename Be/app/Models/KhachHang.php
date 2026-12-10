@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Laravel\Sanctum\HasApiTokens;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-class KhachHang extends Model
+class KhachHang extends Authenticatable
 {
-    use SoftDeletes;
+    use Notifiable, SoftDeletes, HasApiTokens, HasFactory;
 
     public const TRANG_THAI_TAM_TAT = 0;
     public const TRANG_THAI_HOAT_DONG = 1;
@@ -17,7 +20,29 @@ class KhachHang extends Model
     protected $fillable = [
         'email',
         'ho_va_ten',
+        'password',
         'so_dien_thoai',
         'tinh_trang',
+        'diem_tich_luy',
     ];
+
+    protected $hidden = [
+        'password',
+        'remember_token',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'password' => 'hashed',
+        ];
+    }
+
+    /**
+     * Quan hệ danh sách hóa đơn của khách hàng
+     */
+    public function hoaDons()
+    {
+        return $this->hasMany(HoaDon::class, 'id_khach_hang');
+    }
 }

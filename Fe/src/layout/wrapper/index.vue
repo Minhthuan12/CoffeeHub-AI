@@ -98,6 +98,7 @@
             <router-link class="sidebar-submenu-link" to="/admin/cong-thuc-mon" @click="closeOnMobile">Công Thức Món</router-link>
             <router-link class="sidebar-submenu-link" to="/admin/danh-muc" @click="closeOnMobile">Danh Mục</router-link>
             <router-link class="sidebar-submenu-link" to="/admin/nguyen-lieu" @click="closeOnMobile">Nguyên Liệu</router-link>
+            <router-link class="sidebar-submenu-link" to="/admin/nhap-xuat-kho" @click="closeOnMobile">Nhập / Xuất Kho</router-link>
           </div>
         </div>
 
@@ -238,7 +239,7 @@
                 </router-link>
               </li>
               <li>
-                <router-link to="/admin/doi-mat-khau" class="dropdown-item">
+                <router-link to="/admin/trang-ca-nhan#doi-mat-khau" class="dropdown-item">
                   <i class="fa-solid fa-key me-2" style="color:#f59e0b;width:16px;"></i> Đổi Mật Khẩu
                 </router-link>
               </li>
@@ -331,7 +332,7 @@ export default {
         this.openMenu = 'users';
       } else if (['/admin/ban', '/admin/khu-vuc-ban'].some(p => path.startsWith(p))) {
         this.openMenu = 'ban';
-      } else if (['/admin/san-pham', '/admin/cong-thuc-mon', '/admin/danh-muc', '/admin/nguyen-lieu'].some(p => path.startsWith(p))) {
+      } else if (['/admin/san-pham', '/admin/cong-thuc-mon', '/admin/danh-muc', '/admin/nguyen-lieu', '/admin/nhap-xuat-kho'].some(p => path.startsWith(p))) {
         this.openMenu = 'sanpham';
       } else if (['/admin/ca-lam-viec', '/admin/phan-cong-ca-lam', '/admin/phien-ca'].some(p => path.startsWith(p))) {
         this.openMenu = 'calam';

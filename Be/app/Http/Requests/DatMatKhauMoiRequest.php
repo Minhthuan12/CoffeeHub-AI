@@ -2,24 +2,17 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\StrongPassword;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class DatMatKhauMoiRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
         return true;
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         $rules = [
@@ -27,7 +20,7 @@ class DatMatKhauMoiRequest extends FormRequest
         ];
 
         if ($this->has('password')) {
-            $rules['password'] = 'required|min:5|max:100';
+            $rules['password'] = StrongPassword::rules();
             $rules['re_password'] = 'required|same:password';
         }
 
@@ -39,8 +32,8 @@ class DatMatKhauMoiRequest extends FormRequest
         return [
             'hash_reset.required'  => 'Vui lòng cung cấp mã bí mật.',
             'password.required'    => 'Vui lòng nhập mật khẩu mới.',
-            'password.min'         => 'Mật khẩu phải chứa ít nhất 5 ký tự.',
-            'password.max'         => 'Mật khẩu không được vượt quá 100 ký tự.',
+            'password.min'         => StrongPassword::MESSAGE,
+            'password.max'         => 'Mật khẩu không được vượt quá 255 ký tự.',
             're_password.required' => 'Vui lòng xác nhận mật khẩu mới.',
             're_password.same'     => 'Mật khẩu xác nhận không trùng khớp.',
         ];

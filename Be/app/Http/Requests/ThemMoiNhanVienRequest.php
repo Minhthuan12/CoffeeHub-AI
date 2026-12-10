@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\StrongPassword;
 use Illuminate\Foundation\Http\FormRequest;
 
 class ThemMoiNhanVienRequest extends FormRequest
@@ -16,7 +17,7 @@ class ThemMoiNhanVienRequest extends FormRequest
         return [
             'email' => 'required|email|string|max:255|unique:nhan_viens,email',
             'ho_va_ten' => 'required|string|regex:/^[a-zA-Z\sàáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđĐ]+$/|max:255',
-            'password' => 'required|string|min:6|max:255',
+            'password' => StrongPassword::rules(),
             'so_dien_thoai' => 'required|string|regex:/^(0)[0-9]{9}$/',
             'tinh_trang' => 'required|integer',
             'id_chuc_vu' => 'required|integer|exists:chuc_vus,id',
@@ -36,7 +37,8 @@ class ThemMoiNhanVienRequest extends FormRequest
             'max' => ':attribute không được vượt quá :max ký tự.',
             'unique' => ':attribute đã tồn tại.',
             'regex' => ':attribute không đúng định dạng.',
-            'min' => ':attribute phải tối thiểu :min.',
+            'min' => ':attribute phải tối thiểu :min ký tự.',
+            'password.min' => StrongPassword::MESSAGE,
             'after_or_equal' => ':attribute phải sau hoặc bằng ngày bắt đầu.',
         ];
     }

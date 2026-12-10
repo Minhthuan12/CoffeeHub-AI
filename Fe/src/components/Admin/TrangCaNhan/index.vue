@@ -104,7 +104,7 @@
                     </div>
 
                     <!-- Form Đổi mật khẩu -->
-                    <div class="card shadow-sm rounded-4 border-0">
+                    <div id="doi-mat-khau" class="card shadow-sm rounded-4 border-0">
                         <div class="card-body p-4">
                             <h5 class="d-flex align-items-center mb-4 fw-bold text-danger">
                                 <i class="bx bx-lock-alt me-2 fs-4"></i>ĐỔI MẬT KHẨU
@@ -133,7 +133,7 @@
                                     <div class="input-group">
                                         <input v-model="doi_mat_khau.mat_khau_moi"
                                             :type="showPassNew ? 'text' : 'password'" class="form-control"
-                                            placeholder="Nhập mật khẩu mới (ít nhất 6 ký tự)">
+                                            placeholder="Ít nhất 8 ký tự (chữ hoa, chữ thường và số)">
                                         <button type="button" @click="showPassNew = !showPassNew"
                                             class="input-group-text bg-transparent">
                                             <i class="bx" :class="showPassNew ? 'bx-show' : 'bx-hide'"></i>
@@ -189,6 +189,12 @@ export default {
     },
     mounted() {
         this.getProfile();
+        if (this.$route.hash === '#doi-mat-khau') {
+            this.$nextTick(() => {
+                const el = document.getElementById('doi-mat-khau');
+                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+        }
     },
     methods: {
         getProfile() {
@@ -233,7 +239,7 @@ export default {
                 .then((res) => {
                     if (res.data.status) {
                         this.$toast.success(res.data.message);
-                        console.log('Mật khẩu cũ: ' + res.data.mat_khau_cu + ' && Mật khẩu mới: ' + res.data.mat_khau_moi);
+                        this.doi_mat_khau = {};
                     } else {
                         this.$toast.error(res.data.message);
                     }
