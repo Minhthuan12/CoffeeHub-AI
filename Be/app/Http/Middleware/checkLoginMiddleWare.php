@@ -27,6 +27,14 @@ class checkLoginMiddleWare
                 ], 403);
             }
 
+            // UC01: Khóa tài khoản tinh_trang = 0 -> vô hiệu hóa cả token đang giữ
+            if ((int) $user->tinh_trang !== \App\Models\NhanVien::TRANG_THAI_HOAT_DONG) {
+                return response()->json([
+                    'status'  => 0,
+                    'message' => 'Tài khoản đã bị khóa',
+                ], 403);
+            }
+
             $id_quyen = $user->id_chuc_vu;
             $allowedIds = [];
             foreach ($id_chuc_nangs as $arg) {

@@ -187,14 +187,23 @@ class NhanVienController extends Controller
         $data = $request->validated();
         $check = Auth::guard('nv')->attempt($data);
         if ($check) {
-            $token = Auth::guard('nv')->user()->createToken('token')->plainTextToken;
+            $nv = Auth::guard('nv')->user();
+            if ((int) $nv->tinh_trang !== NhanVien::TRANG_THAI_HOAT_DONG) {
+                $nv->tokens()->delete();
+                return response()->json([
+                    'status'  => 0,
+                    'message' => 'Tài khoản đã bị khóa',
+                ], 403);
+            }
+            $token = $nv->createToken('token')->plainTextToken;
             return response()->json([
                 'status' => 1,
                 'token' => $token
             ]);
         } else {
             return response()->json([
-                'status' => 0,
+                'status'  => 0,
+                'message' => 'Email hoặc mật khẩu không chính xác!',
             ]);
         }
     }
@@ -202,6 +211,12 @@ class NhanVienController extends Controller
     {
         $user = Auth::guard("sanctum")->user();
         if ($user && ($user instanceof NhanVien)) {
+            if ((int) $user->tinh_trang !== NhanVien::TRANG_THAI_HOAT_DONG) {
+                return response()->json([
+                    'status'  => 0,
+                    'message' => 'Tài khoản đã bị khóa',
+                ], 403);
+            }
             $info = NhanVien::join('chuc_vus', 'nhan_viens.id_chuc_vu', '=', 'chuc_vus.id')
                 ->where('nhan_viens.id', $user->id)
                 ->select('nhan_viens.ho_va_ten', 'chuc_vus.ten_chuc_vu')
