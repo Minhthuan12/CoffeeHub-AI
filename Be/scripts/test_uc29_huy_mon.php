@@ -316,6 +316,145 @@ try {
     [$cTk, $dTk] = httpReq('GET', $baseUrl . "/admin/thong-ke/doanh-thu-7-ngay?tu_ngay={$today}&den_ngay={$today}", null, $tokenMaster);
     $revToday = (float) ($dTk['list'][0]['tong_doanh_thu'] ?? 0);
     check($cTk === 200 && $revToday === 60000.0, '7. Thống kê doanh thu chỉ tính 60,000đ (không tính dòng Đã hủy 40,000đ)', "actual={$revToday}");
+
+    // 8. Kiểm tra liên ca: Hóa đơn tiền mặt ở ca A (đã chốt), hủy món + hoàn tiền mặt duyệt ở ca B
+    [, $dOpenA] = httpReq('POST', $baseUrl . '/admin/phien-ca/mo-ca', ['tien_dau_ca' => 50000], $tokenThuNgan);
+    $shiftAId = $dOpenA['data']['id'] ?? null;
+    if ($shiftAId) {
+        $createdPhienCaIds[] = $shiftAId;
+    }
+
+    $hdShiftA = HoaDon::create([
+        'ma_hoa_don'             => 'HD-UC29SHIFTA-' . rand(100, 999),
+        'tien_truoc_giam'        => 80000,
+        'so_tien_giam'           => 0,
+        'tong_tien'              => 80000,
+        'phuong_thuc_thanh_toan' => 1, // Tiền mặt
+        'tinh_trang'             => 1, // Đã thanh toán
+        'id_ban'                 => $ban->id,
+        'id_khach_hang'          => 1,
+        'id_phan_cong_ca_lam'    => 1,
+        'id_phien_ca'            => $shiftAId,
+    ]);
+    $createdHdIds[] = $hdShiftA->id;
+
+    ChiTietHoaDon::create([
+        'id_hoa_don' => $hdShiftA->id, 'id_san_pham' => $sp1->id, 'so_luong' => 1, 'don_gia' => 50000, 'tinh_trang' => 2,
+    ]);
+    $ctShiftACancel = ChiTietHoaDon::create([
+        'id_hoa_don' => $hdShiftA->id, 'id_san_pham' => $sp2->id, 'so_luong' => 1, 'don_gia' => 30000, 'tinh_trang' => 1,
+    ]);
+
+    // Chốt ca A: đầu ca 50k + thu 80k = 130,000đ
+    [$cChotA, $dChotA] = httpReq('POST', $baseUrl . '/admin/phien-ca/chot-ca', [
+        'id_phien_ca'      => $shiftAId,
+        'tien_mat_thuc_te' => 130000,
+    ], $tokenThuNgan);
+    $cashSysAClosed = (float) ($dChotA['data']['tien_mat_he_thong'] ?? 0);
+
+    // Mở ca B (tiền đầu ca 200k), thu ngân tạo yêu cầu hủy món trên hóa đơn ca A, trưởng ca duyệt hoàn tiền mặt 30k trong ca B
+    [, $dOpenB] = httpReq('POST', $baseUrl . '/admin/phien-ca/mo-ca', ['tien_dau_ca' => 200000], $tokenThuNgan);
+    $shiftBId = $dOpenB['data']['id'] ?? null;
+    if ($shiftBId) {
+        $createdPhienCaIds[] = $shiftBId;
+    }
+
+    [, $dYcAB] = httpReq('POST', $baseUrl . '/admin/huy-mon/yeu-cau', [
+        'id_chi_tiet_hoa_don' => $ctShiftACancel->id,
+        'so_luong_huy'        => 1,
+        'ly_do'               => 'Huy mon lien ca A sang B',
+    ], $tokenThuNgan);
+    $ycABId = $dYcAB['data']['id'] ?? null;
+
+    [$cAprAB, $dAprAB] = httpReq('POST', $baseUrl . '/admin/huy-mon/duyet', [
+        'id'             => $ycABId,
+        'hinh_thuc_hoan' => 1, // Hoàn tiền mặt trong ca B
+    ], $tokenTruongCa);
+
+    // Kiểm tra Z-Report ca A: không thay đổi (tiền mặt hệ thống vẫn = 130k, hoàn tiền hủy món = 0)
+    [$cZA, $dZA] = httpReq('GET', $baseUrl . "/admin/phien-ca/z-report/{$shiftAId}", null, $tokenThuNgan);
+    check(
+        $cChotA === 200 && $cashSysAClosed === 130000.0
+        && $cAprAB === 200 && (int) ($dAprAB['data']['id_phien_ca'] ?? 0) === (int) $shiftBId
+        && $cZA === 200
+        && (float) ($dZA['data']['phien_ca']['tien_mat_he_thong'] ?? 0) === 130000.0
+        && (float) ($dZA['data']['phien_ca']['tong_thu_tien_mat'] ?? 0) === 80000.0
+        && (float) ($dZA['data']['hoan_tien_huy_mon'] ?? 0) === 0.0,
+        '8a. Liên ca: Z-Report ca A giữ nguyên tiền mặt hệ thống 130,000đ và hoan_tien_huy_mon=0',
+        json_encode($dZA['data'] ?? $dZA)
+    );
+
+    // Chốt ca B (đầu ca 200k + thu 0 - hoàn tiền mặt 30k = 170,000đ) và kiểm tra Z-Report ca B
+    [$cChotB, $dChotB] = httpReq('POST', $baseUrl . '/admin/phien-ca/chot-ca', [
+        'id_phien_ca'      => $shiftBId,
+        'tien_mat_thuc_te' => 170000,
+    ], $tokenThuNgan);
+    [$cZB, $dZB] = httpReq('GET', $baseUrl . "/admin/phien-ca/z-report/{$shiftBId}", null, $tokenThuNgan);
+    check(
+        $cChotB === 200
+        && (float) ($dChotB['data']['tong_thu_tien_mat'] ?? 0) === 0.0
+        && (float) ($dChotB['hoan_tien_huy_mon'] ?? 0) === 30000.0
+        && (float) ($dChotB['data']['tien_mat_he_thong'] ?? 0) === 170000.0
+        && $cZB === 200 && (float) ($dZB['data']['hoan_tien_huy_mon'] ?? 0) === 30000.0,
+        '8b. Liên ca: Z-Report & chốt ca B trừ đúng khoản hoàn 30,000đ (còn 170,000đ)',
+        json_encode($dChotB)
+    );
+
+    // 9. Hoàn bằng chuyển khoản (hinh_thuc_hoan = 2) không ảnh hưởng tiền mặt ca nào
+    [, $dOpenC] = httpReq('POST', $baseUrl . '/admin/phien-ca/mo-ca', ['tien_dau_ca' => 100000], $tokenThuNgan);
+    $shiftCId = $dOpenC['data']['id'] ?? null;
+    if ($shiftCId) {
+        $createdPhienCaIds[] = $shiftCId;
+    }
+
+    $hdShiftC = HoaDon::create([
+        'ma_hoa_don'             => 'HD-UC29CK-' . rand(100, 999),
+        'tien_truoc_giam'        => 60000,
+        'so_tien_giam'           => 0,
+        'tong_tien'              => 60000,
+        'phuong_thuc_thanh_toan' => 1, // Tiền mặt thu lúc đầu 60k
+        'tinh_trang'             => 1,
+        'id_ban'                 => $ban->id,
+        'id_khach_hang'          => 1,
+        'id_phan_cong_ca_lam'    => 1,
+        'id_phien_ca'            => $shiftCId,
+    ]);
+    $createdHdIds[] = $hdShiftC->id;
+
+    ChiTietHoaDon::create([
+        'id_hoa_don' => $hdShiftC->id, 'id_san_pham' => $sp1->id, 'so_luong' => 1, 'don_gia' => 40000, 'tinh_trang' => 2,
+    ]);
+    $ctShiftCCancel = ChiTietHoaDon::create([
+        'id_hoa_don' => $hdShiftC->id, 'id_san_pham' => $sp2->id, 'so_luong' => 1, 'don_gia' => 20000, 'tinh_trang' => 1,
+    ]);
+
+    [, $dYcCK] = httpReq('POST', $baseUrl . '/admin/huy-mon/yeu-cau', [
+        'id_chi_tiet_hoa_don' => $ctShiftCCancel->id,
+        'so_luong_huy'        => 1,
+        'ly_do'               => 'Hoan chuyen khoan khong tru tien mat ca',
+    ], $tokenThuNgan);
+    $ycCKId = $dYcCK['data']['id'] ?? null;
+
+    [$cAprCK, $dAprCK] = httpReq('POST', $baseUrl . '/admin/huy-mon/duyet', [
+        'id'             => $ycCKId,
+        'hinh_thuc_hoan' => 2, // Chuyển khoản
+    ], $tokenTruongCa);
+
+    [$cChotC, $dChotC] = httpReq('POST', $baseUrl . '/admin/phien-ca/chot-ca', [
+        'id_phien_ca'      => $shiftCId,
+        'tien_mat_thuc_te' => 160000,
+    ], $tokenThuNgan);
+    [$cZC, $dZC] = httpReq('GET', $baseUrl . "/admin/phien-ca/z-report/{$shiftCId}", null, $tokenThuNgan);
+    check(
+        $cAprCK === 200 && (float) ($dAprCK['data']['so_tien_hoan'] ?? 0) === 20000.0
+        && $cChotC === 200
+        && (float) ($dChotC['data']['tong_thu_tien_mat'] ?? 0) === 60000.0
+        && (float) ($dChotC['hoan_tien_huy_mon'] ?? 0) === 0.0
+        && (float) ($dChotC['data']['tien_mat_he_thong'] ?? 0) === 160000.0
+        && $cZC === 200 && (float) ($dZC['data']['hoan_tien_huy_mon'] ?? 0) === 0.0,
+        '9. Hoàn chuyển khoản (hinh_thuc_hoan=2) không làm thay đổi tiền mặt ca (hệ thống=160k, hoàn tiền mặt=0)',
+        json_encode($dChotC)
+    );
 } finally {
     YeuCauHuyMon::whereIn('id_hoa_don', $createdHdIds)->delete();
     ChiTietHoaDon::whereIn('id_hoa_don', $createdHdIds)->delete();
