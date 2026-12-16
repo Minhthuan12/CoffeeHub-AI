@@ -104,9 +104,24 @@ class OrderApiController extends Controller
         }
 
         // Xác định phương thức thanh toán: 1: Tiền mặt, 2: VietQR động
-        $phuongThucStr = strtoupper($request->input('phuong_thuc') ?? $request->input('payment_method') ?? 'VIETQR');
-        $isCash = in_array($phuongThucStr, ['TIEN_MAT', 'CASH', '1']);
-        $phuongThuc = $isCash ? 1 : 2;
+        $hasPaymentParam = $request->exists('phuong_thuc') || $request->exists('payment_method');
+        $rawPayment      = $hasPaymentParam
+            ? ($request->input('phuong_thuc') ?? $request->input('payment_method'))
+            : 'VIETQR';
+        $phuongThucStr = strtoupper(trim((string) $rawPayment));
+
+        $cashValues   = ['TIEN_MAT', 'CASH', '1'];
+        $vietQrValues = ['VIETQR', 'CHUYEN_KHOAN', '2'];
+
+        if (!in_array($phuongThucStr, array_merge($cashValues, $vietQrValues), true)) {
+            return response()->json([
+                'status'  => 0,
+                'message' => 'Phương thức thanh toán không hợp lệ! Chỉ chấp nhận Tiền mặt (TIEN_MAT) hoặc VietQR (VIETQR).',
+            ], 422);
+        }
+
+        $isCash        = in_array($phuongThucStr, $cashValues, true);
+        $phuongThuc    = $isCash ? 1 : 2;
         $yeuCauTienMat = $isCash ? 1 : 0;
 
         DB::beginTransaction();

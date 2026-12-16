@@ -143,12 +143,28 @@ try {
     if ($hdInvId) {
         $createdHoaDonIds[] = $hdInvId;
     }
-    $hdInv = $hdInvId ? HoaDon::find($hdInvId) : null;
     check(
-        $cInv === 200 && $hdInv && (int) $hdInv->phuong_thuc_thanh_toan === 2 && (int) $hdInv->yeu_cau_tien_mat === 0,
-        'UC15c. Giá trị phương thức lạ mặc định an toàn về VIETQR (2), không bật cờ tiền mặt'
+        $cInv === 422 && ($dInv['status'] ?? 1) === 0 && empty($hdInvId),
+        'UC15c. Phương thức không hợp lệ (UNKNOWN_PAY) bị chặn HTTP 422, không tự gán VIETQR',
+        json_encode($dInv)
     );
     $cleanupOrder($hdInvId);
+
+    [$cEmptyPay, $dEmptyPay] = httpReq('POST', $baseUrl . '/orders/qr-create', [
+        'qr_token'    => $ban->qr_token,
+        'phuong_thuc' => '',
+        'items'       => [['id_san_pham' => $sp->id, 'so_luong' => 1]],
+    ]);
+    $hdEmptyPayId = $dEmptyPay['order_id'] ?? null;
+    if ($hdEmptyPayId) {
+        $createdHoaDonIds[] = $hdEmptyPayId;
+    }
+    check(
+        $cEmptyPay === 422 && ($dEmptyPay['status'] ?? 1) === 0 && empty($hdEmptyPayId),
+        'UC15d. Phương thức rỗng ("") bị chặn HTTP 422, không tạo hóa đơn',
+        json_encode($dEmptyPay)
+    );
+    $cleanupOrder($hdEmptyPayId);
 
     // ------------------------------------------------------------------
     // UC18: Kiểm tra & áp dụng Voucher khi tạo đơn QR (không tin giá client)
