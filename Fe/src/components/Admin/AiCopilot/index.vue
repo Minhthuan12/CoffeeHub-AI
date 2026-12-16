@@ -5,7 +5,7 @@
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
           <div>
             <h5 class="mb-1 fw-bold" style="color: #3d1f00;">
-              <i class="fa-solid fa-robot me-2 text-warning"></i>AI Copilot Quản Lý (UC36)
+              <i class="fa-solid fa-robot me-2 text-warning"></i>AI Quản Lý
             </h5>
             <p class="text-muted mb-0" style="font-size: 13px;">
               Phân tích số liệu vận hành tổng hợp (chỉ đọc, ẩn danh thông tin cá nhân).
@@ -23,7 +23,8 @@
           </div>
         </div>
 
-        <div v-if="lastRange.tu_ngay" class="mt-3 pt-2 border-top d-flex flex-wrap align-items-center gap-2" style="font-size: 12.5px;">
+        <div v-if="lastRange.tu_ngay" class="mt-3 pt-2 border-top d-flex flex-wrap align-items-center gap-2"
+          style="font-size: 12.5px;">
           <span class="badge bg-light text-dark border px-2 py-1">
             <i class="fa-regular fa-calendar me-1"></i>
             Dựa trên số liệu từ <b>{{ lastRange.tu_ngay }}</b> đến <b>{{ lastRange.den_ngay }}</b>
@@ -34,7 +35,8 @@
           <span v-if="lastSummary" class="badge bg-primary-subtle text-primary border px-2 py-1">
             Lãi gộp: {{ formatMoney(lastSummary.lai_gop) }}đ ({{ lastSummary.bien_lai_gop_pct }}%)
           </span>
-          <span v-if="lastSummary && lastSummary.so_nl_ton_thap > 0" class="badge bg-danger-subtle text-danger border px-2 py-1">
+          <span v-if="lastSummary && lastSummary.so_nl_ton_thap > 0"
+            class="badge bg-danger-subtle text-danger border px-2 py-1">
             NL tồn thấp: {{ lastSummary.so_nl_ton_thap }}
           </span>
         </div>
@@ -45,21 +47,16 @@
       <div class="card-body d-flex flex-column" style="height: 64vh; min-height: 440px;">
         <!-- Gợi ý nhanh -->
         <div class="mb-3 d-flex flex-wrap gap-2">
-          <button
-            v-for="(q, idx) in quickPrompts"
-            :key="idx"
-            type="button"
-            class="btn btn-sm rounded-pill px-3"
+          <button v-for="(q, idx) in quickPrompts" :key="idx" type="button" class="btn btn-sm rounded-pill px-3"
             style="background: #fdf6ec; color: #6F4E37; border: 1px solid #ead8c3; font-size: 12.5px;"
-            :disabled="loading"
-            @click="askQuick(q)"
-          >
+            :disabled="loading" @click="askQuick(q)">
             <i class="fa-solid fa-sparkles me-1"></i>{{ q }}
           </button>
         </div>
 
         <!-- Khung hội thoại -->
-        <div ref="chatBox" class="flex-grow-1 overflow-auto pe-2 mb-3" style="background: #faf7f3; border-radius: 12px; padding: 14px;">
+        <div ref="chatBox" class="flex-grow-1 overflow-auto pe-2 mb-3"
+          style="background: #faf7f3; border-radius: 12px; padding: 14px;">
           <div v-if="messages.length === 0" class="text-center text-muted my-5">
             <i class="fa-solid fa-comments fa-2x mb-2" style="color: #c29b75;"></i>
             <p class="mb-0" style="font-size: 14px;">
@@ -67,30 +64,19 @@
             </p>
           </div>
 
-          <div
-            v-for="(m, idx) in messages"
-            :key="idx"
-            class="d-flex mb-3"
-            :class="m.role === 'user' ? 'justify-content-end' : 'justify-content-start'"
-          >
-            <div
-              class="p-3 shadow-sm"
+          <div v-for="(m, idx) in messages" :key="idx" class="d-flex mb-3"
+            :class="m.role === 'user' ? 'justify-content-end' : 'justify-content-start'">
+            <div class="p-3 shadow-sm"
               style="max-width: 82%; border-radius: 12px; white-space: pre-wrap; font-size: 13.5px; line-height: 1.5;"
               :style="m.role === 'user'
                 ? 'background: #6F4E37; color: #fff;'
-                : 'background: #fff; color: #2b1808; border: 1px solid #eee1d3;'"
-            >
-              <div v-if="m.role === 'assistant'" class="d-flex align-items-center gap-2 mb-2" style="font-size: 11.5px;">
+                : 'background: #fff; color: #2b1808; border: 1px solid #eee1d3;'">
+              <div v-if="m.role === 'assistant'" class="d-flex align-items-center gap-2 mb-2"
+                style="font-size: 11.5px;">
                 <span class="fw-bold text-uppercase" style="color: #6F4E37;">CoffeeHub Copilot</span>
-                <span
-                  v-if="m.source === 'gemini'"
-                  class="badge bg-success-subtle text-success border"
-                >Gemini AI</span>
-                <span
-                  v-else
-                  class="badge bg-warning-subtle text-warning-emphasis border"
-                  :title="m.fallback_reason || ''"
-                >Fallback tổng hợp DB</span>
+                <span v-if="m.source === 'gemini'" class="badge bg-success-subtle text-success border">Gemini AI</span>
+                <span v-else class="badge bg-warning-subtle text-warning-emphasis border"
+                  :title="m.fallback_reason || ''">Fallback tổng hợp DB</span>
                 <span v-if="m.tu_ngay" class="text-muted">({{ m.tu_ngay }} → {{ m.den_ngay }})</span>
               </div>
               <div>{{ m.content }}</div>
@@ -105,17 +91,12 @@
         <!-- Ô nhập câu hỏi -->
         <form @submit.prevent="sendQuestion" class="d-flex gap-2 align-items-center">
           <div class="flex-grow-1 position-relative">
-            <input
-              v-model="question"
-              type="text"
-              maxlength="500"
-              class="form-control"
-              placeholder="Hỏi về doanh thu, lãi gộp, nguyên liệu sắp hết, hao hụt kiểm kê..."
-              :disabled="loading"
-            >
+            <input v-model="question" type="text" maxlength="500" class="form-control"
+              placeholder="Hỏi về doanh thu, lãi gộp, nguyên liệu sắp hết, hao hụt kiểm kê..." :disabled="loading">
           </div>
           <small class="text-muted text-nowrap">{{ question.length }}/500</small>
-          <button type="submit" class="btn px-4 text-white" style="background: #6F4E37;" :disabled="loading || !question.trim()">
+          <button type="submit" class="btn px-4 text-white" style="background: #6F4E37;"
+            :disabled="loading || !question.trim()">
             <i class="fa-solid fa-paper-plane me-1"></i>Gửi
           </button>
         </form>

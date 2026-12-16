@@ -390,12 +390,14 @@ body.admin-layout {
   opacity: 1;
 }
 
-.sidebar-submenu-link.router-link-active {
+.sidebar-submenu-link.router-link-active,
+.sidebar-submenu-link.active {
   color: var(--amber-600);
   font-weight: 600;
 }
 
-.sidebar-submenu-link.router-link-active::before {
+.sidebar-submenu-link.router-link-active::before,
+.sidebar-submenu-link.active::before {
   background: var(--amber-500);
   opacity: 1;
 }
@@ -461,9 +463,11 @@ body.admin-layout {
 .admin-main {
   margin-left: var(--sidebar-width);
   flex: 1;
+  min-width: 0;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  overflow-x: clip;
   transition: margin-left var(--transition-base);
 }
 
@@ -644,6 +648,7 @@ body.admin-layout {
 /* ---- CONTENT AREA ---- */
 .admin-content {
   flex: 1;
+  min-width: 0;
   padding: var(--content-padding);
   background: var(--content-bg);
 }
@@ -1323,7 +1328,7 @@ body.admin-layout {
    ============================================================ */
 @keyframes fadeInUp {
   from { opacity: 0; transform: translateY(16px); }
-  to   { opacity: 1; transform: translateY(0); }
+  to   { opacity: 1; transform: none; }
 }
 
 @keyframes fadeIn {
@@ -1338,12 +1343,12 @@ body.admin-layout {
 
 @keyframes slideInLeft {
   from { opacity: 0; transform: translateX(-20px); }
-  to   { opacity: 1; transform: translateX(0); }
+  to   { opacity: 1; transform: none; }
 }
 
-.animate-fade-in-up { animation: fadeInUp 0.4s ease both; }
-.animate-fade-in    { animation: fadeIn 0.3s ease both; }
-.animate-slide-left { animation: slideInLeft 0.3s ease both; }
+.animate-fade-in-up { animation: fadeInUp 0.35s ease backwards; }
+.animate-fade-in    { animation: fadeIn 0.3s ease backwards; }
+.animate-slide-left { animation: slideInLeft 0.3s ease backwards; }
 
 /* Stagger children */
 .stagger-children > *:nth-child(1) { animation-delay: 0.05s; }

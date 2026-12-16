@@ -84,6 +84,7 @@
       </div>
     </div>
 
+    <Teleport to="body">
     <div class="modal fade ch-modal" id="editBanModal" tabindex="-1" aria-hidden="true">
       <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
@@ -155,6 +156,7 @@
         </div>
       </div>
     </div>
+    </Teleport>
   </div>
 </template>
 

@@ -32,7 +32,15 @@
         <!-- Dashboard -->
         <div class="sidebar-section-label">Tổng Quan</div>
         <div class="sidebar-nav-item">
-          <router-link class="sidebar-nav-link" to="/admin/dashboard/default" @click="closeOnMobile" title="Dashboard">
+          <router-link
+            class="sidebar-nav-link"
+            active-class=""
+            exact-active-class=""
+            :class="{ active: $route.path === '/admin/dashboard/default' && !$route.query.section }"
+            to="/admin/dashboard/default"
+            @click="closeOnMobile"
+            title="Dashboard"
+          >
             <i class="nav-icon fa-solid fa-chart-pie"></i>
             <span class="nav-label">Dashboard</span>
           </router-link>
@@ -48,8 +56,22 @@
             <i class="nav-chevron fa-solid fa-chevron-right ms-auto"></i>
           </button>
           <div class="sidebar-submenu">
-            <router-link class="sidebar-submenu-link" to="/admin/dashboard/default" @click="closeOnMobile">Thống Kê AI Barista</router-link>
-            <router-link class="sidebar-submenu-link" to="/admin/dashboard/default" @click="closeOnMobile">AI Copilot Dự Báo Kho</router-link>
+            <router-link
+              class="sidebar-submenu-link"
+              active-class=""
+              exact-active-class=""
+              :class="{ active: $route.path === '/admin/dashboard/default' && $route.query.section === 'ai-barista' }"
+              :to="{ path: '/admin/dashboard/default', query: { section: 'ai-barista' } }"
+              @click="closeOnMobile"
+            >Thống Kê AI Barista</router-link>
+            <router-link
+              class="sidebar-submenu-link"
+              active-class=""
+              exact-active-class=""
+              :class="{ active: $route.path === '/admin/dashboard/default' && $route.query.section === 'ai-forecast' }"
+              :to="{ path: '/admin/dashboard/default', query: { section: 'ai-forecast' } }"
+              @click="closeOnMobile"
+            >AI Copilot Dự Báo Kho</router-link>
             <router-link v-if="canViewAiCopilot" class="sidebar-submenu-link" to="/admin/ai-copilot" @click="closeOnMobile">Chat AI Copilot Quản Lý</router-link>
           </div>
         </div>
@@ -341,7 +363,7 @@ export default {
     },
     autoOpenMenu() {
       const path = this.$route.path;
-      if (path.startsWith('/admin/ai-copilot')) {
+      if (path.startsWith('/admin/ai-copilot') || (path === '/admin/dashboard/default' && !!this.$route.query.section)) {
         this.openMenu = 'ai';
       } else if (['/admin/nhan-vien', '/admin/khach-hang', '/admin/nha-cung-cap', '/admin/chuc-vu', '/admin/chuc-nang', '/admin/phan-quyen'].some(p => path.startsWith(p))) {
         this.openMenu = 'users';

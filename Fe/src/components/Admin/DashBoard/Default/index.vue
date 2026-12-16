@@ -41,7 +41,7 @@
         </div>
 
         <!-- ROW 1: CORE BUSINESS KPI CARDS -->
-        <div class="row row-cols-1 row-cols-md-2 row-cols-xl-5 g-3 mb-4" data-aos="fade-up" data-aos-delay="100">
+        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 row-cols-xxl-5 g-3 mb-4" data-aos="fade-up" data-aos-delay="100">
             <!-- DOANH THU HÔM NAY -->
             <div class="col">
                 <div class="card border-0 shadow-sm rounded-4 h-100 hover-lift kpi-card-light border-top border-4 border-amber-500">
@@ -163,8 +163,8 @@
         <!-- ROW 2: AI MULTI-LAYER INNOVATION (AI BARISTA & AI COPILOT) -->
         <div class="row g-3 mb-4" data-aos="fade-up" data-aos-delay="150">
             <!-- AI BARISTA ADVISOR PERFORMANCE (UC08) -->
-            <div class="col-lg-6">
-                <div class="card border-0 shadow-sm rounded-4 h-100 hover-lift bg-white">
+            <div class="col-lg-6" id="ai-barista">
+                <div class="card border-0 shadow-sm rounded-4 h-100 hover-lift bg-white" :class="{ 'ring-ai-focus': $route.query.section === 'ai-barista' }">
                     <div class="card-body p-4">
                         <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom">
                             <div class="d-flex align-items-center gap-2">
@@ -219,8 +219,8 @@
             </div>
 
             <!-- AI COPILOT: 3-DAY RAW MATERIAL FORECAST (UC36) -->
-            <div class="col-lg-6">
-                <div class="card border-0 shadow-sm rounded-4 h-100 hover-lift bg-white">
+            <div class="col-lg-6" id="ai-forecast">
+                <div class="card border-0 shadow-sm rounded-4 h-100 hover-lift bg-white" :class="{ 'ring-ai-focus': $route.query.section === 'ai-forecast' }">
                     <div class="card-body p-4">
                         <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom">
                             <div class="d-flex align-items-center gap-2">
@@ -656,16 +656,31 @@ export default {
         this.updateClock();
         this.clockInterval = setInterval(this.updateClock, 1000);
         this.loadAllData();
+        this.scrollToSection(this.$route.query.section);
         
         // Re-initialize AOS on mounted
         if (typeof window.AOS !== 'undefined') {
             window.AOS.refresh();
         }
     },
+    watch: {
+        '$route.query.section'(val) {
+            this.scrollToSection(val);
+        }
+    },
     beforeUnmount() {
         if (this.clockInterval) clearInterval(this.clockInterval);
     },
     methods: {
+        scrollToSection(section) {
+            if (!section) return;
+            this.$nextTick(() => {
+                const el = document.getElementById(String(section));
+                if (el) {
+                    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            });
+        },
         updateClock() {
             const now = new Date();
             this.currentTime = now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' • ' + now.toLocaleDateString('vi-VN');
@@ -914,6 +929,10 @@ export default {
     background-color: #d97706 !important;
     color: #ffffff !important;
     border-color: #d97706 !important;
+}
+
+.ring-ai-focus {
+    box-shadow: 0 0 0 2px #f59e0b, 0 12px 24px -4px rgba(217, 119, 6, 0.18) !important;
 }
 
 @keyframes fadeIn {

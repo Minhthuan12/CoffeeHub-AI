@@ -29,7 +29,7 @@
                     :class="{ 'active': activeTab === 'CANCEL_QUEUE' }"
                     @click="activeTab = 'CANCEL_QUEUE'; fetchCancelRequests()"
                 >
-                    <i class="fa-solid fa-ban me-2"></i>Hủy Món (UC29)
+                    <i class="fa-solid fa-ban me-2"></i>Hủy Món 
                     <span v-if="pendingCancelCount > 0" class="pulse-badge-danger ms-2">
                         {{ pendingCancelCount }}
                     </span>
@@ -622,7 +622,7 @@
             <div class="card border-0 shadow-sm rounded-4">
                 <div class="card-header bg-white d-flex justify-content-between align-items-center py-3 rounded-top-4">
                     <div>
-                        <h5 class="mb-0 fw-bold text-danger"><i class="fa-solid fa-ban me-2"></i>Danh sách Yêu Cầu Hủy Món (UC29)</h5>
+                        <h5 class="mb-0 fw-bold text-danger"><i class="fa-solid fa-ban me-2"></i>Danh sách Yêu Cầu Hủy Món</h5>
                         <small class="text-muted">Thu ngân/Phục vụ tạo yêu cầu; Quản lý/Trưởng ca duyệt hoặc từ chối (tự từ chối nếu bếp đã làm xong).</small>
                     </div>
                     <button class="btn btn-sm btn-outline-primary rounded-pill px-3" @click="fetchCancelRequests">

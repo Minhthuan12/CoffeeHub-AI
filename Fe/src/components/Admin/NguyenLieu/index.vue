@@ -50,14 +50,14 @@
                 </thead>
                 <tbody>
                   <template v-for="(value, index) in list_nguyen_lieu" :key="index">
-                    <tr :style="value.so_luong_ton <= value.muc_canh_bao ? 'background:#fff5f5;' : ''">
+                    <tr :style="isLowStock(value) ? 'background:#fff5f5;' : ''">
                       <td style="text-align:center;color:#9c7b66;font-weight:600;">{{ index + 1 }}</td>
                       <td>
                         <span style="font-weight:600;">{{ value.ten_nguyen_lieu }}</span>
-                        <span v-if="value.so_luong_ton <= value.muc_canh_bao" class="ch-badge ch-badge-danger ms-2" style="font-size:10px;">⚠ Sắp hết</span>
+                        <span v-if="isLowStock(value)" class="ch-badge ch-badge-danger ms-2" style="font-size:10px;">⚠ Sắp hết</span>
                       </td>
                       <td><span class="ch-badge ch-badge-coffee">{{ value.don_vi_tinh }}</span></td>
-                      <td style="text-align:right;font-weight:600;" :style="value.so_luong_ton <= value.muc_canh_bao ? 'color:#ef4444;' : 'color:#10b981;'">{{ value.so_luong_ton }}</td>
+                      <td style="text-align:right;font-weight:600;" :style="isLowStock(value) ? 'color:#ef4444;' : 'color:#10b981;'">{{ formatSoLuong(value.so_luong_ton) }}</td>
                       <td style="text-align:right;">{{ value.gia_nhap ? new Intl.NumberFormat('vi-VN').format(value.gia_nhap) + ' ₫' : '-' }}</td>
                       <td style="font-size:12px;color:#6b5744;">{{ value.ten_nha_cung_cap || '-' }}</td>
                       <td style="text-align:center;">
@@ -141,6 +141,14 @@ export default {
     },
     mounted() { this.loadDataNguyenLieu(); this.loadNhaCungCap(); this.loadNhaCungCapActive(); },
     methods: {
+        isLowStock(value) {
+            return Number(value.so_luong_ton ?? 0) <= Number(value.muc_canh_bao ?? 0);
+        },
+        formatSoLuong(val) {
+            const num = Number(val ?? 0);
+            if (!Number.isFinite(num)) return '0';
+            return Number(num.toFixed(3)).toLocaleString('vi-VN', { maximumFractionDigits: 3 });
+        },
         loadDataNguyenLieu() {
             const token = localStorage.getItem('xs');
             axios.get('http://127.0.0.1:8000/api/admin/nguyen-lieu/get-data', { headers: { 'Authorization': `Bearer ${token}` } }).then(res => { this.list_nguyen_lieu = res.data.data; });
