@@ -1544,7 +1544,7 @@ export default {
     },
 
     fetchVietQrConfig() {
-      axios.get('http://127.0.0.1:8000/api/vietqr/config')
+      axios.get('/api/vietqr/config')
         .then(res => {
           if (res.data?.status && res.data.data) {
             this.vietqrConfig = res.data.data;
@@ -1579,7 +1579,7 @@ export default {
         return;
       }
 
-      axios.get(`http://127.0.0.1:8000/api/ban/by-token/${encodeURIComponent(qrToken)}`)
+      axios.get(`/api/ban/by-token/${encodeURIComponent(qrToken)}`)
         .then(res => {
           if (res.data?.status === 1 && res.data?.data) {
             this.currentTable = res.data.data;
@@ -1604,8 +1604,8 @@ export default {
     fetchMenuData() {
       this.loadingProducts = true;
       Promise.all([
-        axios.get('http://127.0.0.1:8000/api/menu/danh-muc'),
-        axios.get('http://127.0.0.1:8000/api/menu/public')
+        axios.get('/api/menu/danh-muc'),
+        axios.get('/api/menu/public')
       ])
         .then(([catRes, prodRes]) => {
           this.categories = catRes.data.data || [];
@@ -1702,7 +1702,7 @@ export default {
       this.checkingVoucher = true;
       this.voucherError = '';
 
-      axios.post('http://127.0.0.1:8000/api/voucher/check', {
+      axios.post('/api/voucher/check', {
         ma_voucher: code,
         tong_tien: this.cartStore.subtotal
       })
@@ -1779,7 +1779,7 @@ export default {
       const tokenKhach = localStorage.getItem('token_khach_hang');
       const headers = tokenKhach ? { 'Authorization': `Bearer ${tokenKhach}` } : {};
 
-      axios.post('http://127.0.0.1:8000/api/orders/qr-create', payload, { headers })
+      axios.post('/api/orders/qr-create', payload, { headers })
         .then(res => {
           if (res.data.status === 1) {
             // Lưu active order và dọn giỏ hàng
@@ -1820,7 +1820,7 @@ export default {
           || this.$route?.query?.t
           || new URLSearchParams(window.location.search).get('t')
           || '';
-        axios.get(`http://127.0.0.1:8000/api/orders/${orderId}/status`, {
+        axios.get(`/api/orders/${orderId}/status`, {
           params: { t: qrToken }
         })
           .then(res => {
@@ -1865,7 +1865,7 @@ export default {
         this.scrollChatToBottom();
       });
 
-      axios.post('http://127.0.0.1:8000/api/ai/chat', {
+      axios.post('/api/ai/chat', {
         message: text,
         session_id: this.aiSessionId,
         qr_token: this.currentTable ? this.currentTable.qr_token : null
@@ -1930,7 +1930,7 @@ export default {
         return;
       }
 
-      axios.get('http://127.0.0.1:8000/api/khach-hang/check-login', {
+      axios.get('/api/khach-hang/check-login', {
         headers: { 'Authorization': `Bearer ${token}` }
       })
       .then(res => {
@@ -1967,8 +1967,8 @@ export default {
 
       const isLogin = this.authMode === 'LOGIN';
       const endpoint = isLogin
-        ? 'http://127.0.0.1:8000/api/khach-hang/dang-nhap'
-        : 'http://127.0.0.1:8000/api/khach-hang/dang-ky';
+        ? '/api/khach-hang/dang-nhap'
+        : '/api/khach-hang/dang-ky';
 
       const payload = isLogin
         ? {
@@ -2006,7 +2006,7 @@ export default {
     logoutCustomer() {
       const token = localStorage.getItem('token_khach_hang');
       if (token) {
-        axios.post('http://127.0.0.1:8000/api/khach-hang/dang-xuat', {}, {
+        axios.post('/api/khach-hang/dang-xuat', {}, {
           headers: { 'Authorization': `Bearer ${token}` }
         }).catch(() => {});
       }
@@ -2029,7 +2029,7 @@ export default {
       const token = localStorage.getItem('token_khach_hang');
       if (!token) return;
 
-      axios.get('http://127.0.0.1:8000/api/khach-hang/ho-so', {
+      axios.get('/api/khach-hang/ho-so', {
         headers: { 'Authorization': `Bearer ${token}` }
       })
       .then(res => {
@@ -2050,7 +2050,7 @@ export default {
       if (!token) return;
 
       this.loadingMemberOrders = true;
-      axios.get('http://127.0.0.1:8000/api/khach-hang/lich-su-don', {
+      axios.get('/api/khach-hang/lich-su-don', {
         headers: { 'Authorization': `Bearer ${token}` }
       })
       .then(res => {
@@ -2069,7 +2069,7 @@ export default {
       if (!token) return;
 
       this.profileLoading = true;
-      axios.post('http://127.0.0.1:8000/api/khach-hang/cap-nhat-ho-so', this.profileEditForm, {
+      axios.post('/api/khach-hang/cap-nhat-ho-so', this.profileEditForm, {
         headers: { 'Authorization': `Bearer ${token}` }
       })
       .then(res => {
@@ -2097,7 +2097,7 @@ export default {
       this.pwdLoading = true;
       this.pwdError = '';
 
-      axios.post('http://127.0.0.1:8000/api/khach-hang/doi-mat-khau', this.pwdForm, {
+      axios.post('/api/khach-hang/doi-mat-khau', this.pwdForm, {
         headers: { 'Authorization': `Bearer ${token}` }
       })
       .then(res => {
