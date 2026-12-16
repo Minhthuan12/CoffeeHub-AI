@@ -60,18 +60,10 @@
               class="sidebar-submenu-link"
               active-class=""
               exact-active-class=""
-              :class="{ active: $route.path === '/admin/dashboard/default' && $route.query.section === 'ai-barista' }"
+              :class="{ active: $route.path === '/admin/dashboard/default' && ($route.query.section === 'ai-barista' || $route.query.section === 'ai-forecast') }"
               :to="{ path: '/admin/dashboard/default', query: { section: 'ai-barista' } }"
               @click="closeOnMobile"
-            >Thống Kê AI Barista</router-link>
-            <router-link
-              class="sidebar-submenu-link"
-              active-class=""
-              exact-active-class=""
-              :class="{ active: $route.path === '/admin/dashboard/default' && $route.query.section === 'ai-forecast' }"
-              :to="{ path: '/admin/dashboard/default', query: { section: 'ai-forecast' } }"
-              @click="closeOnMobile"
-            >AI Copilot Dự Báo Kho</router-link>
+            >Thống Kê AI & Dự Báo Kho</router-link>
             <router-link v-if="canViewAiCopilot" class="sidebar-submenu-link" to="/admin/ai-copilot" @click="closeOnMobile">Chat AI Copilot Quản Lý</router-link>
           </div>
         </div>
@@ -197,6 +189,15 @@
           </div>
           <i class="fa-solid fa-angle-right" style="color:rgba(255,255,255,0.3); font-size:11px;"></i>
         </router-link>
+        <button
+          type="button"
+          class="sidebar-logout-btn"
+          @click="logout()"
+          title="Đăng Xuất Tài Khoản"
+        >
+          <i class="fa-solid fa-right-from-bracket"></i>
+          <span class="nav-label">Đăng Xuất Tài Khoản</span>
+        </button>
       </div>
     </aside>
 

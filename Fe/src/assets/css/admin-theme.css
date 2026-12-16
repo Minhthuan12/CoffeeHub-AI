@@ -427,6 +427,30 @@ body.admin-layout {
   background: #f8fafc;
 }
 
+.sidebar-logout-btn {
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #dc2626;
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.sidebar-logout-btn:hover {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+
 .sidebar-avatar {
   width: 36px;
   height: 36px;
@@ -2018,6 +2042,14 @@ body.admin-layout {
     width: 36px !important;
     height: 36px !important;
     margin: 0 auto !important;
+  }
+
+  .admin-wrapper.sidebar-collapsed .sidebar-logout-btn {
+    padding: 8px 0 !important;
+  }
+
+  .admin-wrapper.sidebar-collapsed .sidebar-logout-btn .nav-label {
+    display: none !important;
   }
 
   /* Toast notification position adjustment when collapsed */
