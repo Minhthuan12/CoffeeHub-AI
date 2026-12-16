@@ -113,6 +113,12 @@ class HoaDonController extends Controller
     {
         $ban = Ban::find($id_ban);
         if ($ban) {
+            if ((int) $ban->tinh_trang !== 1) {
+                return response()->json([
+                    'status' => 0,
+                    'message' => 'Bàn này hiện đang tạm tắt, không thể mở bàn!'
+                ], 422);
+            }
             $check = HoaDon::join('bans', 'bans.id', 'hoa_dons.id_ban')
                 ->where('hoa_dons.tinh_trang', 0)
                 ->where('bans.id', $id_ban)

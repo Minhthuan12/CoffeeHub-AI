@@ -37,6 +37,13 @@ class OrderApiController extends Controller
             ], 403);
         }
 
+        if ((int) $banCheck->tinh_trang !== 1) {
+            return response()->json([
+                'status'  => 0,
+                'message' => 'Bàn này hiện đang tạm tắt phục vụ. Vui lòng chọn bàn khác hoặc liên hệ nhân viên!',
+            ], 403);
+        }
+
         // Chống giả mạo: nếu client gửi kèm id_ban khác với bàn của qr_token -> chặn 403
         if ($request->filled('id_ban') && (int) $request->input('id_ban') !== (int) $banCheck->id) {
             return response()->json([

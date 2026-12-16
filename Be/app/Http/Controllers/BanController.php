@@ -98,12 +98,17 @@ class BanController extends Controller
             $join->on("bans.id", "hoa_dons.id_ban")
                 ->where("hoa_dons.tinh_trang", 0);
         })
+            ->where(function ($q) {
+                $q->where("bans.tinh_trang", 1)
+                    ->orWhereNotNull("hoa_dons.id");
+            })
             ->select(
                 "bans.id",
                 "bans.ten_ban",
+                "bans.tinh_trang",
                 DB::raw("IF(hoa_dons.id is NULL, 0, hoa_dons.id) as tinh_trang_ban")
             )
-            ->groupBy("bans.id", "bans.ten_ban", "tinh_trang_ban")
+            ->groupBy("bans.id", "bans.ten_ban", "bans.tinh_trang", "tinh_trang_ban")
             ->orderBy("bans.id")
             ->get();
 
@@ -123,6 +128,7 @@ class BanController extends Controller
             ->select(
                 'bans.id',
                 'bans.ten_ban',
+                'bans.tinh_trang',
                 'bans.qr_token',
                 'bans.qr_token_created_at',
                 'khu_vuc_bans.ten_khu_vuc'
@@ -133,6 +139,13 @@ class BanController extends Controller
             return response()->json([
                 'status'  => 0,
                 'message' => 'Mã QR bàn không hợp lệ hoặc đã bị thu hồi. Vui lòng quét lại mã QR mới tại bàn!',
+            ], 403);
+        }
+
+        if ((int) $ban->tinh_trang !== 1) {
+            return response()->json([
+                'status'  => 0,
+                'message' => 'Bàn này hiện đang tạm tắt phục vụ. Vui lòng chọn bàn khác hoặc liên hệ nhân viên!',
             ], 403);
         }
 

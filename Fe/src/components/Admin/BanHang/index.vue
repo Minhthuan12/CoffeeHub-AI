@@ -1818,6 +1818,9 @@ export default {
                     } else {
                         this.$toast.error(res.data.message);
                     }
+                })
+                .catch((err) => {
+                    this.$toast.error(err.response?.data?.message || 'Không thể mở bàn!');
                 });
         },
         loadDataSanPham() {
