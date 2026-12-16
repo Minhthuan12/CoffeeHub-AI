@@ -130,24 +130,32 @@ assertCheck(
 // 1.1 & 1.2: Tùy chọn món lịch sử khách & InHoaDon phương thức + QR
 // ------------------------------------------------------------------
 echo "\n--- 1.1 & 1.2: Tùy chọn món (tuy_chon) & InHoaDon ---\n";
+$createdOrderId = null;
+$custEmail = null;
 $emptyBan = Ban::where('tinh_trang', 1)->whereNotIn('id', HoaDon::where('tinh_trang', 0)->pluck('id_ban')->toArray())->first()
     ?? Ban::whereNotIn('id', HoaDon::where('tinh_trang', 0)->pluck('id_ban')->toArray())->first();
 $spTest = SanPham::where('tinh_trang', 1)->first();
+$origBanStatus = $emptyBan?->tinh_trang;
+$origBanSt2 = $emptyBan?->tinh_trang;
+$prevOpenShifts = collect();
+$shiftId = null;
+$openHd = null;
+$lockedNv = null;
+$tcUser = null;
 
-$custEmail = 'test_dot3_cust_' . time() . '@coffeehub.local';
-$custPhone = '098' . rand(1000000, 9999999);
-$regCust = httpCall('POST', "{$baseUrl}/khach-hang/dang-ky", [
-    'ho_va_ten'     => 'Khách Test Đợt 3',
-    'email'         => $custEmail,
-    'so_dien_thoai' => $custPhone,
-    'password'      => 'KhachDot3Pass1',
-]);
-$custToken = $regCust['json']['token'] ?? null;
-assertCheck(!empty($custToken), '1.1-pre. Đăng ký khách hàng test thành công');
+try {
+    $custEmail = 'test_dot3_cust_' . time() . '@coffeehub.local';
+    $custPhone = '098' . rand(1000000, 9999999);
+    $regCust = httpCall('POST', "{$baseUrl}/khach-hang/dang-ky", [
+        'ho_va_ten'     => 'Khách Test Đợt 3',
+        'email'         => $custEmail,
+        'so_dien_thoai' => $custPhone,
+        'password'      => 'KhachDot3Pass1',
+    ]);
+    $custToken = $regCust['json']['token'] ?? null;
+    assertCheck(!empty($custToken), '1.1-pre. Đăng ký khách hàng test thành công');
 
-$createdOrderId = null;
-if ($emptyBan && $spTest && $custToken) {
-    $origBanStatus = $emptyBan->tinh_trang;
+    if ($emptyBan && $spTest && $custToken) {
     $qrOrder = httpCall('POST', "{$baseUrl}/orders/qr-create", [
         'qr_token'    => $emptyBan->qr_token,
         'phuong_thuc' => 'VIETQR',
@@ -339,7 +347,36 @@ foreach ([
     $r = httpCall('GET', $baseUrl . $ep, null, $tcToken);
     assertCheck($r['http'] === 200 && !empty($r['json']['status']), "1.7. {$ep} returns real JSON status=1");
 }
-$tcUser->forceDelete();
+} finally {
+    if ($createdOrderId) {
+        ChiTietHoaDon::where('id_hoa_don', $createdOrderId)->delete();
+        HoaDon::where('id', $createdOrderId)->forceDelete();
+    }
+    if ($custEmail) {
+        KhachHang::where('email', $custEmail)->delete();
+    }
+    if ($openHd) {
+        ChiTietHoaDon::where('id_hoa_don', $openHd->id)->delete();
+        HoaDon::where('id', $openHd->id)->forceDelete();
+    }
+    if ($shiftId) {
+        PhienCa::where('id', $shiftId)->forceDelete();
+    }
+    if ($emptyBan && $origBanStatus !== null) {
+        Ban::where('id', $emptyBan->id)->update(['tinh_trang' => $origBanStatus]);
+    }
+    foreach ($prevOpenShifts as $ps) {
+        $ps->update(['trang_thai' => 1, 'thoi_gian_dong_ca' => null]);
+    }
+    if ($lockedNv) {
+        $lockedNv->tokens()->delete();
+        $lockedNv->forceDelete();
+    }
+    if ($tcUser) {
+        $tcUser->tokens()->delete();
+        $tcUser->forceDelete();
+    }
+}
 
 echo "\n=== SUMMARY: {$passed} passed, {$failed} failed ===\n";
 if ($failed > 0) {

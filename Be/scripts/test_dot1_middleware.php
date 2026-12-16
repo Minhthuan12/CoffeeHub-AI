@@ -105,7 +105,17 @@ foreach (HoaDon::where('ma_hoa_don', 'like', 'HD-TEST%')->get() as $oldHd) {
     ChiTietHoaDon::where('id_hoa_don', $oldHd->id)->delete();
     $oldHd->forceDelete();
 }
-Ban::where('id', 1)->update(['tinh_trang' => 1]);
+$origBan1Status = Ban::where('id', 1)->value('tinh_trang');
+$origThuNganPwHash = NhanVien::where('email', 'thungan@gmail.com')->value('password');
+$cleanupCustEmail = null;
+$cleanupNvEmail = null;
+$cleanupOrderId = null;
+$cleanupRefs = [];
+$cleanupBanId = null;
+$cleanupBanOrigStatus = null;
+
+try {
+    Ban::where('id', 1)->update(['tinh_trang' => 1]);
 
 $serverUp = false;
 for ($i = 0; $i < 10; $i++) {
@@ -318,10 +328,16 @@ $samePw = httpCall('POST', "{$baseUrl}/admin/trang-ca-nhan/doi-mat-khau", [
 ], $newLoginAfter ?: $thuNganToken);
 assertCheck($samePw['http'] === 400 && empty($samePw['json']['status']), 'UC03 NV rejects new password == old password (HTTP 400)');
 
-NhanVien::where('email', 'thungan@gmail.com')->update(['password' => Hash::make('123456')]);
+    NhanVien::where('email', 'thungan@gmail.com')->update([
+        'password'          => $origThuNganPwHash ?: Hash::make('123456'),
+        'so_lan_sai'        => 0,
+        'bi_khoa_dang_nhap' => 0,
+        'khoa_den_luc'      => null,
+    ]);
 
-// A4: Customer registration StrongPassword
-$testEmail = 'test_uc03_' . time() . '@coffeehub.local';
+    // A4: Customer registration StrongPassword
+    $testEmail = 'test_uc03_' . time() . '@coffeehub.local';
+    $cleanupCustEmail = $testEmail;
 $testPhone = '099' . rand(1000000, 9999999);
 $regWeak = httpCall('POST', "{$baseUrl}/khach-hang/dang-ky", [
     'ho_va_ten' => 'Khach Weak',
@@ -364,8 +380,9 @@ $resetWeak = httpCall('POST', "{$baseUrl}/dat-mat-khau-moi", [
 ]);
 assertCheck($resetWeak['http'] === 422, 'A4 Forgot-password reset rejects weak password (HTTP 422)');
 
-// A4: Employee store & public register StrongPassword
-$nvEmail = 'nv_strong_' . time() . '@coffeehub.local';
+    // A4: Employee store & public register StrongPassword
+    $nvEmail = 'nv_strong_' . time() . '@coffeehub.local';
+    $cleanupNvEmail = $nvEmail;
 $nvWeak = httpCall('POST', "{$baseUrl}/admin/nhan-vien/store", [
     'ho_va_ten' => 'Nguyen Van Test',
     'email' => $nvEmail,
@@ -477,8 +494,10 @@ echo "\n--- MỤC 5 + A2: UC16 VietQR Reconciliation ---\n";
 $emptyBan = Ban::where('tinh_trang', 1)->whereNotIn('id', HoaDon::where('tinh_trang', 0)->pluck('id_ban')->toArray())->first()
     ?? Ban::whereNotIn('id', HoaDon::where('tinh_trang', 0)->pluck('id_ban')->toArray())->first();
 $spTest = SanPham::where('tinh_trang', 1)->first();
-if ($emptyBan && $spTest) {
-    $origBanStatus = $emptyBan->tinh_trang;
+    if ($emptyBan && $spTest) {
+        $origBanStatus = $emptyBan->tinh_trang;
+        $cleanupBanId = $emptyBan->id;
+        $cleanupBanOrigStatus = $origBanStatus;
     $qrCreate = httpCall('POST', "{$baseUrl}/orders/qr-create", [
         'qr_token' => $emptyBan->qr_token,
         'phuong_thuc' => 'VIETQR',
@@ -486,8 +505,9 @@ if ($emptyBan && $spTest) {
             ['id_san_pham' => $spTest->id, 'so_luong' => 1],
         ],
     ]);
-    $orderId = $qrCreate['json']['order_id'] ?? null;
-    $maHd = $qrCreate['json']['ma_hoa_don'] ?? null;
+        $orderId = $qrCreate['json']['order_id'] ?? null;
+        $cleanupOrderId = $orderId;
+        $maHd = $qrCreate['json']['ma_hoa_don'] ?? null;
     $tongTien = (float) ($qrCreate['json']['tong_tien'] ?? 0);
     assertCheck(($qrCreate['http'] === 200 || $qrCreate['http'] === 201) && $orderId && $maHd, 'UC16 POST /orders/qr-create creates pending VietQR order');
 
@@ -506,6 +526,7 @@ if ($emptyBan && $spTest) {
         $bankCode = str_replace('-', '', $maHd);
         $partialAmount = max(1, (int) floor($tongTien / 2));
         $refPartial = 'TESTREF_PARTIAL_' . time();
+        $cleanupRefs[] = $refPartial;
         $r1 = GiaoDichController::reconcileTransaction([
             'refNo' => $refPartial,
             'creditAmount' => $partialAmount,
@@ -548,6 +569,7 @@ if ($emptyBan && $spTest) {
         // 3. Trả phần còn thiếu bằng giao dịch THỨ 2 -> tổng >= tong_tien -> chuyển tinh_trang=1 & xuống bếp
         $remainingAmount = (int) ceil($tongTien - $partialAmount);
         $refSecond = 'TESTREF_SECOND_' . time();
+        $cleanupRefs[] = $refSecond;
         $r2 = GiaoDichController::reconcileTransaction([
             'refNo' => $refSecond,
             'creditAmount' => $remainingAmount,
@@ -582,6 +604,35 @@ if ($emptyBan && $spTest) {
     }
 } else {
     assertCheck(false, 'Empty Ban and SanPham available for UC16 test');
+}
+} finally {
+    if ($origThuNganPwHash) {
+        NhanVien::where('email', 'thungan@gmail.com')->update([
+            'password'          => $origThuNganPwHash,
+            'so_lan_sai'        => 0,
+            'bi_khoa_dang_nhap' => 0,
+            'khoa_den_luc'      => null,
+        ]);
+    }
+    if ($origBan1Status !== null) {
+        Ban::where('id', 1)->update(['tinh_trang' => $origBan1Status]);
+    }
+    if ($cleanupCustEmail) {
+        KhachHang::where('email', $cleanupCustEmail)->delete();
+    }
+    if ($cleanupNvEmail) {
+        NhanVien::where('email', $cleanupNvEmail)->forceDelete();
+    }
+    if (!empty($cleanupRefs)) {
+        GiaoDich::whereIn('refNo', $cleanupRefs)->delete();
+    }
+    if ($cleanupOrderId) {
+        ChiTietHoaDon::where('id_hoa_don', $cleanupOrderId)->delete();
+        HoaDon::where('id', $cleanupOrderId)->forceDelete();
+    }
+    if ($cleanupBanId !== null && $cleanupBanOrigStatus !== null) {
+        Ban::where('id', $cleanupBanId)->update(['tinh_trang' => $cleanupBanOrigStatus]);
+    }
 }
 
 echo "\n=== SUMMARY: {$passed} passed, {$failed} failed ===\n";

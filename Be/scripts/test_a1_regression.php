@@ -111,15 +111,17 @@ if (!$serverUp) {
 $truongCaRoleId = ChucVu::where('slug_chuc_vu', 'truong-ca')->value('id') ?? 2;
 $tempTcEmail = 'temp_truongca_a1@coffeehub.local';
 NhanVien::where('email', $tempTcEmail)->forceDelete();
-$tempTc = NhanVien::create([
-    'ho_va_ten'     => 'Trưởng Ca Test A1',
-    'email'         => $tempTcEmail,
-    'password'      => Hash::make('123456'),
-    'so_dien_thoai' => '0989998877',
-    'tinh_trang'    => 1,
-    'id_chuc_vu'    => $truongCaRoleId,
-    'is_master'     => 0,
-]);
+$tempTc = null;
+try {
+    $tempTc = NhanVien::create([
+        'ho_va_ten'     => 'Trưởng Ca Test A1',
+        'email'         => $tempTcEmail,
+        'password'      => Hash::make('123456'),
+        'so_dien_thoai' => '0989998877',
+        'tinh_trang'    => 1,
+        'id_chuc_vu'    => $truongCaRoleId,
+        'is_master'     => 0,
+    ]);
 
 $tokens = [
     'master'    => loginToken($baseUrl, 'cuong.ho@gmail.com'),
@@ -195,8 +197,13 @@ foreach ([
     assertCheck($rm['http'] === 200 && !isDenied($rm), "Master (is_master=1) allowed {$m} {$p}");
 }
 
-// Dọn tài khoản tạm
-$tempTc->forceDelete();
+} finally {
+    // Dọn tài khoản tạm
+    if ($tempTc) {
+        $tempTc->tokens()->delete();
+        $tempTc->forceDelete();
+    }
+}
 
 echo "\n=== SUMMARY: {$passed} passed, {$failed} failed ===\n";
 if ($failed > 0) {

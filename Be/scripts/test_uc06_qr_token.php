@@ -167,6 +167,9 @@ try {
     }
     check($cNewAfterRegen === 200 && ($dNewOrder['status'] ?? 0) === 1, '6d. Token mới đặt đơn thành công');
 } finally {
+    if (!empty($origTokenA) && isset($banA)) {
+        Ban::where('id', $banA->id)->update(['qr_token' => $origTokenA]);
+    }
     foreach ($createdOrderIds as $id) {
         ChiTietHoaDon::where('id_hoa_don', $id)->forceDelete();
         HoaDon::where('id', $id)->forceDelete();

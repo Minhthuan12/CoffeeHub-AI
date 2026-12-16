@@ -107,9 +107,10 @@ $tempNlZeroId = null;
 
 // Clean any leftover open kiem_ke before test
 $existingOpen = KiemKe::whereIn('tinh_trang', [0, 1])->pluck('id')->toArray();
-if (!empty($existingOpen)) {
-    KiemKe::whereIn('id', $existingOpen)->update(['tinh_trang' => 3]);
-}
+try {
+    if (!empty($existingOpen)) {
+        KiemKe::whereIn('id', $existingOpen)->update(['tinh_trang' => 3]);
+    }
 
 $tkAcc = NhanVien::where('email', 'thukho@gmail.com')->first();
 $tnAcc = NhanVien::where('email', 'thungan@gmail.com')->first();
@@ -387,22 +388,24 @@ if ($p8bId) {
     assertCheck($cancelAgain['http'] === 422 && empty($cancelAgain['json']['status']), '8d. Không thể hủy phiếu Đã hủy (3)');
 }
 
-// ------------------------------------------------------------------
-// DỌN DẸP DỮ LIỆU TEST & KHÔI PHỤC TỒN KHO
-// ------------------------------------------------------------------
-echo "\n--- Dọn dẹp sau test ---\n";
-if (!empty($createdPhieuIds)) {
-    LichSuTonKho::where('loai_phieu', 'KIEM_KE')->whereIn('id_tham_chieu', $createdPhieuIds)->delete();
-    ChiTietKiemKe::whereIn('id_kiem_ke', $createdPhieuIds)->delete();
-    KiemKe::whereIn('id', $createdPhieuIds)->delete();
+} finally {
+    // ------------------------------------------------------------------
+    // DỌN DẸP DỮ LIỆU TEST & KHÔI PHỤC TỒN KHO
+    // ------------------------------------------------------------------
+    echo "\n--- Dọn dẹp sau test ---\n";
+    if (!empty($createdPhieuIds)) {
+        LichSuTonKho::where('loai_phieu', 'KIEM_KE')->whereIn('id_tham_chieu', $createdPhieuIds)->delete();
+        ChiTietKiemKe::whereIn('id_kiem_ke', $createdPhieuIds)->delete();
+        KiemKe::whereIn('id', $createdPhieuIds)->delete();
+    }
+    if ($tempNlZeroId) {
+        NguyenLieu::withTrashed()->where('id', $tempNlZeroId)->forceDelete();
+    }
+    foreach ($originalStocks as $nlId => $qty) {
+        NguyenLieu::where('id', $nlId)->update(['so_luong_ton' => $qty]);
+    }
+    echo "Đã khôi phục tồn kho ban đầu cho " . count($originalStocks) . " nguyên liệu và xóa " . count($createdPhieuIds) . " phiếu test (+ lịch sử & NL test zero).\n";
 }
-if ($tempNlZeroId) {
-    NguyenLieu::withTrashed()->where('id', $tempNlZeroId)->forceDelete();
-}
-foreach ($originalStocks as $nlId => $qty) {
-    NguyenLieu::where('id', $nlId)->update(['so_luong_ton' => $qty]);
-}
-echo "Đã khôi phục tồn kho ban đầu cho " . count($originalStocks) . " nguyên liệu và xóa " . count($createdPhieuIds) . " phiếu test (+ lịch sử & NL test zero).\n";
 
 echo "\n=== SUMMARY: {$passed} passed, {$failed} failed ===\n";
 if ($failed > 0) {
