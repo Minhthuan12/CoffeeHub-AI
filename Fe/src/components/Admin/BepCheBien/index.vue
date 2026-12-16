@@ -108,10 +108,11 @@
                                 <thead class="table-primary">
                                     <tr class="text-center">
                                         <th style="width: 40px;">STT</th>
-                                        <th style="width: 75px;">Bàn</th>
+                                        <th style="width: 70px;">Bàn</th>
                                         <th>Tên Món</th>
-                                        <th style="width: 50px;">SL</th>
-                                        <th style="width: 75px;">Giờ Xong</th>
+                                        <th style="width: 45px;">SL</th>
+                                        <th style="width: 70px;">Giờ Xong</th>
+                                        <th style="width: 72px;">In đơn</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -131,10 +132,21 @@
                                             <td class="align-middle small text-muted">
                                                 {{ formatTimeOnly(value.updated_at) }}
                                             </td>
+                                            <td class="align-middle">
+                                                <button
+                                                    type="button"
+                                                    class="btn btn-outline-primary btn-sm px-2 py-1 fw-semibold"
+                                                    style="border-radius: 6px; white-space: nowrap;"
+                                                    title="In tem dán ly & ẩn khỏi danh sách"
+                                                    @click="inTemMon(value)"
+                                                >
+                                                    <i class="fa-solid fa-print me-1"></i>In
+                                                </button>
+                                            </td>
                                         </tr>
                                     </template>
                                     <tr v-if="list_hoan_thanh.length === 0">
-                                        <td colspan="5" class="text-center py-4 text-muted">
+                                        <td colspan="6" class="text-center py-4 text-muted">
                                             <i class="fa-solid fa-circle-check fa-2x mb-2 d-block text-secondary opacity-50"></i>
                                             Chưa có món nào hoàn thành gần đây
                                         </td>
@@ -162,12 +174,13 @@ export default {
             refreshInterval: null,
             syncChannel: null,
             onStorageChange: null,
+            printedItemIds: [],
         }
     },
     computed: {
         list_hoan_thanh() {
             return this.list_che_bien
-                .filter(item => item.tinh_trang == 2)
+                .filter(item => item.tinh_trang == 2 && !this.printedItemIds.includes(Number(item.id)))
                 .sort((a, b) => {
                     const timeA = new Date(a.updated_at || a.created_at || 0).getTime();
                     const timeB = new Date(b.updated_at || b.created_at || 0).getTime();
@@ -231,9 +244,15 @@ export default {
 
                         // Bắn tín hiệu sang màn hình Bán Hàng cập nhật tức thì trạng thái món đã xong
                         if (typeof BroadcastChannel !== 'undefined') {
-                            const bc = new BroadcastChannel('coffeehub_sync');
-                            bc.postMessage({ type: 'CHEF_XONG_MON', item: value });
-                            bc.close();
+                            try {
+                                const bc = new BroadcastChannel('coffeehub_sync');
+                                bc.postMessage({
+                                    type: 'CHEF_XONG_MON',
+                                    id: value?.id ?? null,
+                                    id_hoa_don: value?.id_hoa_don ?? null,
+                                });
+                                bc.close();
+                            } catch (syncErr) {}
                         }
                         localStorage.setItem('coffeehub_sync_time', Date.now());
                     } else {
@@ -286,6 +305,125 @@ export default {
             if (level === 'warning') return 'bg-warning';
             return 'bg-success';
         },
+        escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        },
+        inTemMon(value) {
+            if (!value) return;
+            const tableName = this.escapeHtml(value.ten_ban || 'Tại quầy');
+            const productName = this.escapeHtml(value.ten_san_pham || 'Đồ uống');
+            const qty = Number(value.so_luong) || 1;
+            const optText = this.escapeHtml(this.formatTuyChon(value.tuy_chon) || '');
+            const noteRaw = this.formatGhiChu(value);
+            const noteText = noteRaw && noteRaw !== '-' ? this.escapeHtml(noteRaw) : '';
+            const doneTime = this.escapeHtml(this.formatTimeOnly(value.updated_at) || this.formatTimeOnly(new Date().toISOString()));
+
+            const stickerHtml = `
+                <!doctype html>
+                <html lang="vi">
+                <head>
+                    <meta charset="UTF-8">
+                    <title>Tem dán ly - ${tableName}</title>
+                    <style>
+                        @page { size: 58mm auto; margin: 2mm; }
+                        body {
+                            font-family: Arial, Helvetica, sans-serif;
+                            margin: 0;
+                            padding: 6px;
+                            color: #111;
+                            width: 54mm;
+                        }
+                        .top {
+                            display: flex;
+                            justify-content: space-between;
+                            align-items: center;
+                            font-size: 11px;
+                            border-bottom: 1px dashed #333;
+                            padding-bottom: 3px;
+                            margin-bottom: 5px;
+                        }
+                        .table-badge {
+                            font-size: 20px;
+                            font-weight: 800;
+                            text-align: center;
+                            border: 2px solid #000;
+                            border-radius: 6px;
+                            padding: 3px 6px;
+                            margin-bottom: 6px;
+                            letter-spacing: 0.5px;
+                        }
+                        .item {
+                            font-size: 14px;
+                            font-weight: 700;
+                            line-height: 1.3;
+                            margin-bottom: 4px;
+                        }
+                        .opts {
+                            font-size: 11.5px;
+                            line-height: 1.35;
+                            color: #222;
+                            margin-bottom: 3px;
+                        }
+                        .note {
+                            font-size: 11px;
+                            font-style: italic;
+                            border-top: 1px dotted #999;
+                            padding-top: 3px;
+                            margin-top: 4px;
+                        }
+                    </style>
+                </head>
+                <body>
+                    <div class="top">
+                        <b>CoffeeHub</b>
+                        <span>${doneTime}</span>
+                    </div>
+                    <div class="table-badge">${tableName}</div>
+                    <div class="item">${qty}x ${productName}</div>
+                    ${optText ? `<div class="opts">${optText}</div>` : ''}
+                    ${noteText ? `<div class="note">Ghi chú: ${noteText}</div>` : ''}
+                </body>
+                </html>
+            `;
+
+            const win = window.open('', '_blank', 'width=360,height=420');
+            if (win) {
+                win.document.open();
+                win.document.write(stickerHtml);
+                win.document.close();
+                win.focus();
+                setTimeout(() => {
+                    try { win.print(); } catch (e) {}
+                }, 200);
+            } else {
+                // Fallback hidden iframe nếu trình duyệt chặn popup
+                const iframe = document.createElement('iframe');
+                iframe.style.position = 'fixed';
+                iframe.style.width = '0';
+                iframe.style.height = '0';
+                iframe.style.border = '0';
+                document.body.appendChild(iframe);
+                iframe.contentWindow.document.open();
+                iframe.contentWindow.document.write(stickerHtml);
+                iframe.contentWindow.document.close();
+                setTimeout(() => {
+                    try { iframe.contentWindow.focus(); iframe.contentWindow.print(); } catch (e) {}
+                    setTimeout(() => iframe.remove(), 1500);
+                }, 200);
+            }
+
+            const itemId = Number(value.id);
+            if (itemId && !this.printedItemIds.includes(itemId)) {
+                this.printedItemIds = [...this.printedItemIds.slice(-199), itemId];
+                try {
+                    localStorage.setItem('kds_printed_item_ids', JSON.stringify(this.printedItemIds));
+                } catch (e) {}
+            }
+        },
         formatTimeOnly(timeStr) {
             if (!timeStr) return '';
             const d = new Date(timeStr);
@@ -297,6 +435,12 @@ export default {
         }
     },
     mounted() {
+        try {
+            const saved = JSON.parse(localStorage.getItem('kds_printed_item_ids') || '[]');
+            if (Array.isArray(saved)) {
+                this.printedItemIds = saved.map(Number).filter(Boolean);
+            }
+        } catch (e) {}
         this.bep_che_bien();
         // Cập nhật bộ đếm thời gian thực mỗi 1 giây
         this.timer = setInterval(() => {
