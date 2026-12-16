@@ -298,44 +298,99 @@ class AiCopilotService
     protected function buildFallbackReply(string $question, array $metrics, string $tuStr, string $denStr): string
     {
         $s = $metrics['summary'];
-        $parts = [
-            "📊 **Tổng hợp số liệu vận hành ({$tuStr} → {$denStr})** *(chế độ dự phòng nội bộ)*:",
-            sprintf(
-                "• **Doanh thu**: **%s đ** qua **%d** đơn đã thanh toán (TB %s đ/đơn; còn %d đơn mở, %d đơn hủy).",
+        $q = mb_strtolower(trim($question), 'UTF-8');
+
+        $askRevenue  = (bool) preg_match('/(doanh thu|doanh số|đơn hàng|hóa đơn|tổng kết|tóm tắt|tổng quan)/u', $q);
+        $askProfit   = (bool) preg_match('/(lãi gộp|lợi nhuận|giá vốn|cogs|biên lãi|lãi)/u', $q);
+        $askProducts = (bool) preg_match('/(bán chạy|bán chậm|top món|món nào|sản phẩm|thực đơn|đồ uống|menu)/u', $q);
+        $askStock    = (bool) preg_match('/(tồn kho|nguyên liệu|sắp hết|cần nhập|nhập thêm|dự báo|thiếu|kho)/u', $q);
+        $askLoss     = (bool) preg_match('/(kiểm kê|hao hụt|thất thoát|chênh lệch|hủy món|hoàn tiền)/u', $q);
+
+        // Không nhận ra ý định cụ thể (câu hỏi tự do / chào hỏi / ngoài từ khóa) -> vẫn giữ ngữ cảnh câu hỏi và tóm tắt nhanh
+        $matchedAny = $askRevenue || $askProfit || $askProducts || $askStock || $askLoss;
+        if (!$matchedAny) {
+            return implode("\n", [
+                "🤖 **Trả lời câu hỏi:** \"{$question}\" *(chế độ dự phòng nội bộ — chưa cấu hình GEMINI_API_KEY)*",
+                sprintf(
+                    "• Giai đoạn **%s → %s** ghi nhận **%s đ** doanh thu (%d đơn đã thanh toán), lãi gộp **%s đ** (%s%%), **%d** nguyên liệu tồn thấp.",
+                    $tuStr,
+                    $denStr,
+                    number_format($s['doanh_thu'], 0, ',', '.'),
+                    $s['so_don_da_thanh_toan'],
+                    number_format($s['lai_gop'], 0, ',', '.'),
+                    $s['bien_lai_gop_pct'],
+                    $s['so_nl_ton_thap']
+                ),
+                '• Bạn có thể hỏi cụ thể hơn về: **doanh thu**, **lãi gộp / giá vốn**, **món bán chạy / bán chậm**, **tồn kho & dự báo nhập hàng**, hoặc **hao hụt kiểm kê / hủy món** để xem bảng chi tiết từng mục.',
+            ]);
+        }
+
+        $parts = ["📊 **Số liệu kỳ {$tuStr} → {$denStr}** *(chế độ dự phòng nội bộ)*:"];
+
+        if ($askRevenue) {
+            $parts[] = sprintf(
+                "• **Doanh thu & Đơn hàng**: **%s đ** từ **%d** đơn đã thanh toán (trung bình **%s đ/đơn**; đang mở: %d đơn, đã hủy: %d đơn).",
                 number_format($s['doanh_thu'], 0, ',', '.'),
                 $s['so_don_da_thanh_toan'],
                 number_format($s['gia_tri_don_tb'], 0, ',', '.'),
                 $s['don_chua_thanh_toan'],
                 $s['don_da_huy']
-            ),
-            sprintf(
-                "• **Lãi gộp (COGS)**: Lãi gộp **%s đ** (biên **%s%%** trên giá vốn %s đ; lưu ý %d dòng cũ chưa có giá vốn).",
+            );
+        }
+
+        if ($askProfit) {
+            $parts[] = sprintf(
+                "• **Giá vốn & Lãi gộp (COGS)**: Lãi gộp **%s đ** (biên lợi nhuận **%s%%** | tổng giá vốn **%s đ**%s).",
                 number_format($s['lai_gop'], 0, ',', '.'),
                 $s['bien_lai_gop_pct'],
                 number_format($s['tong_gia_von'], 0, ',', '.'),
-                $s['dong_chua_co_gia_von']
-            ),
-        ];
-
-        if ($metrics['top_selling']->isNotEmpty()) {
-            $topStr = $metrics['top_selling']->take(3)->map(fn ($p) => "{$p->ten_san_pham} ({$p->so_ly} ly)")->implode(', ');
-            $parts[] = "• **Món bán chạy nhất**: {$topStr}.";
+                $s['dong_chua_co_gia_von'] > 0 ? "; lưu ý còn {$s['dong_chua_co_gia_von']} dòng cũ chưa có snapshot giá vốn" : ''
+            );
         }
 
-        if ($metrics['low_stock']->isNotEmpty()) {
-            $lowStr = $metrics['low_stock']->take(5)->map(fn ($m) => "{$m->ten_nguyen_lieu} ({$m->so_luong_ton} {$m->don_vi_tinh})")->implode(', ');
-            $parts[] = "• **Cảnh báo tồn thấp ({$s['so_nl_ton_thap']} NL)**: {$lowStr}.";
-        } else {
-            $parts[] = "• **Tồn kho**: Hiện chưa có nguyên liệu nào dưới mức cảnh báo.";
+        if ($askProducts) {
+            if ($metrics['top_selling']->isNotEmpty()) {
+                $topStr = $metrics['top_selling']->take(5)->map(fn ($p) => "{$p->ten_san_pham} ({$p->so_ly} ly - " . number_format($p->doanh_thu, 0, ',', '.') . 'đ)')->implode('; ');
+                $parts[] = "• **Top bán chạy**: {$topStr}.";
+            } else {
+                $parts[] = "• **Top bán chạy**: Chưa có đơn đã thanh toán trong khoảng ngày này.";
+            }
+
+            if ($metrics['bottom_selling']->isNotEmpty()) {
+                $botStr = $metrics['bottom_selling']->take(5)->map(fn ($p) => "{$p->ten_san_pham} ({$p->so_ly} ly)")->implode('; ');
+                $parts[] = "• **Nhóm bán chậm**: {$botStr}.";
+            }
         }
 
-        if (!empty($metrics['forecast_risks'])) {
-            $fcStr = collect($metrics['forecast_risks'])->take(4)->map(fn ($r) => "{$r['ten']} (nên nhập {$r['can_nhap']} {$r['don_vi']})")->implode(', ');
-            $parts[] = "• **Dự báo thiếu 3 ngày tới ({$s['so_nl_can_nhap_3ngay']} NL)**: {$fcStr}.";
+        if ($askStock) {
+            if ($metrics['low_stock']->isNotEmpty()) {
+                $lowStr = $metrics['low_stock']->take(8)->map(fn ($m) => "{$m->ten_nguyen_lieu} (còn " . (float) $m->so_luong_ton . '/' . (float) $m->muc_canh_bao . " {$m->don_vi_tinh})")->implode('; ');
+                $parts[] = "• **Nguyên liệu dưới/bằng mức cảnh báo ({$s['so_nl_ton_thap']} loại)**: {$lowStr}.";
+            } else {
+                $parts[] = "• **Cảnh báo tồn tối thiểu**: Hiện chưa có nguyên liệu nào dưới mức cảnh báo.";
+            }
+
+            if (!empty($metrics['forecast_risks'])) {
+                $fcStr = collect($metrics['forecast_risks'])->take(6)->map(fn ($r) => "{$r['ten']} (tồn {$r['ton_hien_tai']}, dự báo dùng {$r['du_bao_3ngay']}, gợi ý nhập {$r['can_nhap']} {$r['don_vi']})")->implode('; ');
+                $parts[] = "• **Dự báo thiếu 3 ngày tới ({$s['so_nl_can_nhap_3ngay']} loại)**: {$fcStr}.";
+            } else {
+                $parts[] = "• **Dự báo tiêu thụ 3 ngày tới**: Tồn kho hiện đủ đáp ứng tốc độ bán 14 ngày qua.";
+            }
         }
 
-        if ($s['tong_hao_hut_kiem_ke'] > 0) {
-            $parts[] = "• **Hao hụt kiểm kê 30 ngày**: **" . number_format($s['tong_hao_hut_kiem_ke'], 0, ',', '.') . " đ**.";
+        if ($askLoss) {
+            if ($metrics['kiem_ke_losses']->isNotEmpty()) {
+                $lossStr = $metrics['kiem_ke_losses']->map(fn ($k) => "{$k->ten_nguyen_lieu} ({$k->tong_lech} {$k->don_vi_tinh})")->implode('; ');
+                $parts[] = "• **Hao hụt kiểm kê 30 ngày gần nhất**: Tổng giá trị **" . number_format($s['tong_hao_hut_kiem_ke'], 0, ',', '.') . " đ** — chi tiết: {$lossStr}.";
+            } else {
+                $parts[] = "• **Hao hụt kiểm kê 30 ngày gần nhất**: Không ghi nhận hao hụt âm nào từ phiếu kiểm kê đã duyệt.";
+            }
+
+            $parts[] = sprintf(
+                "• **Hủy món sau khi gửi bếp trong kỳ**: **%d** lượt hủy đã duyệt (tổng hoàn **%s đ**).",
+                $s['so_luot_huy_mon'],
+                number_format($s['tong_tien_hoan_huy'], 0, ',', '.')
+            );
         }
 
         return implode("\n", $parts);

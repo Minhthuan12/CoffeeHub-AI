@@ -165,8 +165,39 @@ DANH MỤC THỰC ĐƠN ĐANG BÁN (tinh_trang = 1) CỦA COFFEEHUB:
         $advice = "";
         $upsell = "";
 
-        // 1. Phân loại theo nhu cầu khẩu vị & tâm trạng
-        if (preg_match('/(nắng|nóng|thanh mát|giải nhiệt|khát|mát mẻ|trưa|hè)/u', $text)) {
+        // 0. Ưu tiên khớp tên món hoặc từ khóa cụ thể khách hỏi
+        $directMatches = $products->filter(function ($p) use ($text) {
+            $nameLower = mb_strtolower($p->ten_san_pham, 'UTF-8');
+            if ($text !== '' && str_contains($text, $nameLower)) {
+                return true;
+            }
+            $words = array_filter(preg_split('/\s+/u', $text), fn ($w) => mb_strlen($w, 'UTF-8') >= 3);
+            foreach ($words as $w) {
+                if (!in_array($w, ['cho', 'tôi', 'mình', 'muốn', 'uống', 'món', 'nào', 'bao', 'nhiêu', 'tiền', 'giá', 'của', 'quán', 'có', 'không', 'với', 'nhé', 'gợi', 'bán'], true) && str_contains($nameLower, $w)) {
+                    return true;
+                }
+            }
+            return false;
+        });
+
+        // 1. Phân loại theo nhu cầu khẩu vị, giá cả & ngữ cảnh
+        if ($directMatches->isNotEmpty()) {
+            $matchedIds = $directMatches->pluck('id')->take(2)->toArray();
+            $advice = "Barista đã tìm thấy món phù hợp với yêu cầu **\"{$userMessage}\"** trong thực đơn đang phục vụ hôm nay:";
+            $upsell = "Bạn có thể chọn Size S/M/L và điều chỉnh lượng Đá/Đường tùy thích khi bấm **+ Thêm vào giỏ** nhé!";
+        } elseif (preg_match('/(rẻ|tiết kiệm|giá|bao nhiêu|sinh viên)/u', $text)) {
+            $cheapest = $products->sortBy('gia_ban')->take(2);
+            $matchedIds = $cheapest->pluck('id')->toArray();
+            $advice = "Nếu bạn muốn chọn đồ uống **giá mềm, dễ uống** nhưng vẫn đậm vị quán, Barista gợi ý nhóm món có mức giá tốt nhất hôm nay:";
+            $upsell = "Bạn có thể xem toàn bộ giá chi tiết của từng món ngay dưới thẻ gợi ý!";
+        } elseif (preg_match('/(nóng|ấm|lạnh trời|mưa|se lạnh|cappuccino|latte)/u', $text)) {
+            $advice = "Với tiết trời se lạnh hoặc gu thưởng thức ấm áp, một ly **đồ uống nóng / sữa mịn** sẽ cực kỳ thư giãn:";
+            $matched = $products->filter(function ($p) {
+                return preg_match('/(nóng|latte|cappuccino|trứng|socola)/ui', $p->ten_san_pham);
+            });
+            $matchedIds = $matched->pluck('id')->take(2)->toArray();
+            $upsell = "Gợi ý: Thưởng thức ngay khi còn nóng để cảm nhận trọn vẹn lớp bọt sữa béo mịn nhé!";
+        } elseif (preg_match('/(nắng|nóng bức|thanh mát|giải nhiệt|khát|mát mẻ|trưa|hè|đào|vải|chanh)/u', $text)) {
             // Nhóm trà trái cây giải nhiệt
             $advice = "Chào bạn! Hôm nay trời oi bức, Barista CoffeeHub gợi ý bạn thưởng thức dòng **Trà Trái Cây Thanh Mát** giúp giải nhiệt tức thì, vị chua ngọt tự nhiên sảng khoái.";
             $matched = $products->filter(function ($p) {
