@@ -11,15 +11,18 @@ class NguyenLieuController extends Controller
 {
     public function getData()
     {
-        $data = NguyenLieu::select(
-            'nguyen_lieus.id',
-            'nguyen_lieus.ten_nguyen_lieu',
-            'nguyen_lieus.don_vi_tinh',
-            'nguyen_lieus.so_luong_ton',
-            'nguyen_lieus.muc_canh_bao',
-            'nguyen_lieus.tinh_trang',
-            'nguyen_lieus.id_nha_cung_cap'
-        )->get();
+        $data = NguyenLieu::leftJoin('nha_cung_caps', 'nguyen_lieus.id_nha_cung_cap', '=', 'nha_cung_caps.id')
+            ->select(
+                'nguyen_lieus.id',
+                'nguyen_lieus.ten_nguyen_lieu',
+                'nguyen_lieus.don_vi_tinh',
+                'nguyen_lieus.so_luong_ton',
+                'nguyen_lieus.muc_canh_bao',
+                'nguyen_lieus.gia_nhap',
+                'nguyen_lieus.tinh_trang',
+                'nguyen_lieus.id_nha_cung_cap',
+                'nha_cung_caps.ten_nha_cung_cap as ten_nha_cung_cap'
+            )->get();
 
         return response()->json([
             'data' => $data
@@ -28,15 +31,18 @@ class NguyenLieuController extends Controller
 
     public function getDataActive()
     {
-        $data = NguyenLieu::select(
-            'nguyen_lieus.id',
-            'nguyen_lieus.ten_nguyen_lieu',
-            'nguyen_lieus.don_vi_tinh',
-            'nguyen_lieus.so_luong_ton',
-            'nguyen_lieus.muc_canh_bao',
-            'nguyen_lieus.tinh_trang',
-            'nguyen_lieus.id_nha_cung_cap'
-        )->where('tinh_trang', 1)->get();
+        $data = NguyenLieu::leftJoin('nha_cung_caps', 'nguyen_lieus.id_nha_cung_cap', '=', 'nha_cung_caps.id')
+            ->select(
+                'nguyen_lieus.id',
+                'nguyen_lieus.ten_nguyen_lieu',
+                'nguyen_lieus.don_vi_tinh',
+                'nguyen_lieus.so_luong_ton',
+                'nguyen_lieus.muc_canh_bao',
+                'nguyen_lieus.gia_nhap',
+                'nguyen_lieus.tinh_trang',
+                'nguyen_lieus.id_nha_cung_cap',
+                'nha_cung_caps.ten_nha_cung_cap as ten_nha_cung_cap'
+            )->where('nguyen_lieus.tinh_trang', 1)->get();
 
         return response()->json([
             'data' => $data

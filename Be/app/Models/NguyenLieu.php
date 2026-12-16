@@ -23,4 +23,10 @@ class NguyenLieu extends Model
         'tinh_trang',
         'id_nha_cung_cap',
     ];
+
+    protected $casts = [
+        'so_luong_ton' => 'float',
+        'muc_canh_bao' => 'float',
+        'gia_nhap'     => 'float',
+    ];
 }
